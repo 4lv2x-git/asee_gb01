@@ -1,0 +1,24 @@
+name: SonarCloud
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    types: [ opened, synchronize, reopened ]
+
+jobs:
+  sonar:
+    name: Build y análisis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # historial completo: necesario para el blame y el "newcode"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17 # o la versión que use tu proyecto (mínimo 17)
+          cache: maven
+      - name: Build, tests y análisis
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
