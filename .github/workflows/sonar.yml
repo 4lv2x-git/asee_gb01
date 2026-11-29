@@ -1,9 +1,10 @@
 name: SonarCloud
 on:
   push:
-    branches: [ develop ]
+    branches: [ develop ] # rama principal del repo (en SonarCloud también está puesta como main branch)
   pull_request:
     types: [ opened, synchronize, reopened ]
+  workflow_dispatch: # permite lanzar el análisis a mano desde la pestaña Actions
 
 jobs:
   sonar:
@@ -18,7 +19,11 @@ jobs:
           distribution: temurin
           java-version: 17 # o la versión que use tu proyecto (mínimo 17)
           cache: maven
-      - name: Build, tests y análisis
+      - name: Build, tests y análisis de subsonic-inventory-manager
+        # Al ejecutarse dentro del componente, Maven usa su pom.xml como base:
+        # solo se compila y analiza ese módulo (sonar.sources = src/main/java del propio componente).
+        # No hace falta -f ni -Dsonar.sources: las rutas relativas se resuelven mal desde la raíz del repo.
+        working-directory: backend/components/subsonic-inventory-manager
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: mvn -B -f frontend/pom.xml test-compile
+        run: mvn -B clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
