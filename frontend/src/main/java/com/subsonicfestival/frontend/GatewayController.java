@@ -1,5 +1,6 @@
 package com.subsonicfestival.frontend;
 
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 @RestController
@@ -58,17 +60,17 @@ public class GatewayController {
 
     @GetMapping("/events/{id}")
     public ResponseEntity<?> event(@PathVariable("id") String id) {
-        return proxy(eventsUrl + "/eventos/" + id, HttpMethod.GET, null, null);
+        return proxy(eventsUrl + "/eventos/" + requireSafeId(id), HttpMethod.GET, null, null);
     }
 
     @GetMapping("/events/{id}/passes")
     public ResponseEntity<?> passes(@PathVariable("id") String id) {
-        return proxy(eventsUrl + "/eventos/" + id + "/pases", HttpMethod.GET, null, null);
+        return proxy(eventsUrl + "/eventos/" + requireSafeId(id) + "/pases", HttpMethod.GET, null, null);
     }
 
     @GetMapping("/events/{id}/schedule")
     public ResponseEntity<?> schedule(@PathVariable("id") String id) {
-        return proxy(eventsUrl + "/eventos/" + id + "/escaleta", HttpMethod.GET, null, null);
+        return proxy(eventsUrl + "/eventos/" + requireSafeId(id) + "/escaleta", HttpMethod.GET, null, null);
     }
 
     @GetMapping("/artists")
@@ -78,7 +80,7 @@ public class GatewayController {
 
     @GetMapping("/artists/{id}")
     public ResponseEntity<?> artist(@PathVariable("id") String id) {
-        return proxy(artistsUrl + "/v1/artistas/" + id, HttpMethod.GET, null, null);
+        return proxy(artistsUrl + "/v1/artistas/" + requireSafeId(id), HttpMethod.GET, null, null);
     }
 
     @PostMapping("/auth/login")
@@ -100,7 +102,7 @@ public class GatewayController {
 
     @GetMapping("/products/{id}")
     public ResponseEntity<?> product(@PathVariable("id") String id) {
-        return proxy(inventoryUrl + "/inventario/productos/" + id, HttpMethod.GET, null, null);
+        return proxy(inventoryUrl + "/inventario/productos/" + requireSafeId(id), HttpMethod.GET, null, null);
     }
 
     @GetMapping("/grounds")
@@ -124,7 +126,7 @@ public class GatewayController {
                                           @RequestHeader(value = "Authorization", required = false) String authorization,
                                           @RequestHeader(value = "X-User-Id", required = false) String userId,
                                           @RequestHeader(value = "X-User-Role", required = false) String role) {
-        return proxy(groundsUrl + "/api/grounds/" + id, HttpMethod.PUT, body, authorization, userId, role);
+        return proxy(groundsUrl + "/api/grounds/" + requireSafeId(id), HttpMethod.PUT, body, authorization, userId, role);
     }
 
     @DeleteMapping("/grounds/{id}")
@@ -132,7 +134,7 @@ public class GatewayController {
                                           @RequestHeader(value = "Authorization", required = false) String authorization,
                                           @RequestHeader(value = "X-User-Id", required = false) String userId,
                                           @RequestHeader(value = "X-User-Role", required = false) String role) {
-        return proxy(groundsUrl + "/api/grounds/" + id, HttpMethod.DELETE, null, authorization, userId, role);
+        return proxy(groundsUrl + "/api/grounds/" + requireSafeId(id), HttpMethod.DELETE, null, authorization, userId, role);
     }
 
     @PostMapping("/grounds/{id}/rent")
@@ -141,7 +143,7 @@ public class GatewayController {
                                         @RequestHeader(value = "Authorization", required = false) String authorization,
                                         @RequestHeader(value = "X-User-Id", required = false) String userId,
                                         @RequestHeader(value = "X-User-Role", required = false) String role) {
-        return proxy(groundsUrl + "/api/grounds/" + id + "/alquilar", HttpMethod.POST, body, authorization, userId, role);
+        return proxy(groundsUrl + "/api/grounds/" + requireSafeId(id) + "/alquilar", HttpMethod.POST, body, authorization, userId, role);
     }
 
     @GetMapping("/orders")
@@ -161,28 +163,28 @@ public class GatewayController {
     public ResponseEntity<?> order(@PathVariable("id") String id,
                                    @RequestHeader(value = "Authorization", required = false) String authorization,
                                    @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return proxy(inventoryUrl + "/pedidos/" + id, HttpMethod.GET, null, authorization, userId);
+        return proxy(inventoryUrl + "/pedidos/" + requireSafeId(id), HttpMethod.GET, null, authorization, userId);
     }
 
     @PostMapping("/orders/{id}/cancel")
     public ResponseEntity<?> cancelOrder(@PathVariable("id") String id,
                                          @RequestHeader(value = "Authorization", required = false) String authorization,
                                          @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return proxy(inventoryUrl + "/pedidos/" + id + "/cancelacion", HttpMethod.POST, null, authorization, userId);
+        return proxy(inventoryUrl + "/pedidos/" + requireSafeId(id) + "/cancelacion", HttpMethod.POST, null, authorization, userId);
     }
 
     @GetMapping("/entries/{id}")
     public ResponseEntity<?> entry(@PathVariable("id") String id,
                                    @RequestHeader(value = "Authorization", required = false) String authorization,
                                    @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return proxy(inventoryUrl + "/entradas/" + id, HttpMethod.GET, null, authorization, userId);
+        return proxy(inventoryUrl + "/entradas/" + requireSafeId(id), HttpMethod.GET, null, authorization, userId);
     }
 
     @PostMapping("/entries/{id}/cancel")
     public ResponseEntity<?> cancelEntry(@PathVariable("id") String id,
                                          @RequestHeader(value = "Authorization", required = false) String authorization,
                                          @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return proxy(inventoryUrl + "/entradas/" + id + "/cancelacion", HttpMethod.POST, null, authorization, userId);
+        return proxy(inventoryUrl + "/entradas/" + requireSafeId(id) + "/cancelacion", HttpMethod.POST, null, authorization, userId);
     }
 
     private ResponseEntity<?> proxy(String url, HttpMethod method, Object body, String authorization) {
@@ -194,6 +196,10 @@ public class GatewayController {
     }
 
     private ResponseEntity<?> proxy(String url, HttpMethod method, Object body, String authorization, String userId, String role) {
+        // S7044: solo se reenvian peticiones a los microservicios configurados (allowlist de URLs base)
+        if (!isAllowedGatewayUrl(url)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "URL de destino no permitida");
+        }
         try {
             HttpHeaders headers = new HttpHeaders();
             if (authorization != null) {
@@ -226,5 +232,22 @@ public class GatewayController {
                     "url", url
             ));
         }
+    }
+
+    private boolean isAllowedGatewayUrl(String url) {
+        for (String base : List.of(eventsUrl, artistsUrl, authUrl, inventoryUrl, groundsUrl)) {
+            if (url.equals(base) || url.startsWith(base + "/")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String requireSafeId(String id) {
+        // S7044: un identificador de path solo puede contener caracteres seguros (sin '/', '\', '..', '%', etc.)
+        if (id == null || !id.matches("[A-Za-z0-9_-]{1,64}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identificador no valido");
+        }
+        return id;
     }
 }

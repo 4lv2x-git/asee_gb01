@@ -19,6 +19,23 @@ jobs:
           distribution: temurin
           java-version: 17 # o la versión que use tu proyecto (mínimo 17)
           cache: maven
+      - name: Mirror de Maven Central (evita 429 Too Many Requests)
+        # repo.maven.apache.org suele devolver 429 desde los runners de GitHub Actions;
+        # se usa el mirror de GCS de Maven Central para descargar los artefactos
+        run: |
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<'EOF'
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+            <mirrors>
+              <mirror>
+                <id>gcs-central</id>
+                <name>Mirror de GCS de Maven Central</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
       - name: Build, tests y análisis del frontend (subsonic-frontend)
         # Al ejecutarse dentro del componente, Maven usa su pom.xml como base:
         # solo se compila y analiza ese módulo (sonar.sources = src/main/java del propio componente).
@@ -26,4 +43,4 @@ jobs:
         working-directory: frontend
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: mvn -B clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+        run: mvn -B clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dmaven.wagon.http.retryHandler.count=5 -Daether.connector.basic.threads=1
