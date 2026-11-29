@@ -2,6 +2,7 @@ package com.subsonicfestival.frontend.web;
 
 import com.subsonicfestival.frontend.web.dto.TokenResponse;
 import com.subsonicfestival.frontend.web.dto.Usuario;
+import com.subsonicfestival.frontend.web.dto.UsuarioSesion;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Component;
 
@@ -17,7 +18,7 @@ public class Sesion {
 
     public void iniciar(HttpSession sesion, TokenResponse token, Usuario usuario) {
         sesion.setAttribute(CLAVE_TOKEN, token.accessToken());
-        sesion.setAttribute(CLAVE_USUARIO, usuario);
+        sesion.setAttribute(CLAVE_USUARIO, UsuarioSesion.de(usuario));
         sesion.setAttribute(CLAVE_EXPIRA, System.currentTimeMillis() + Math.max(token.expiresIn(), 1) * 1000L);
     }
 
@@ -25,7 +26,7 @@ public class Sesion {
         return sesion != null
                 && sesion.getAttribute(CLAVE_TOKEN) instanceof String token
                 && !token.isBlank()
-                && sesion.getAttribute(CLAVE_USUARIO) instanceof Usuario
+                && sesion.getAttribute(CLAVE_USUARIO) instanceof UsuarioSesion
                 && !haCaducado(sesion);
     }
 
@@ -34,7 +35,9 @@ public class Sesion {
     }
 
     public Usuario usuario(HttpSession sesion) {
-        return sesion != null && sesion.getAttribute(CLAVE_USUARIO) instanceof Usuario usuario ? usuario : null;
+        return sesion != null && sesion.getAttribute(CLAVE_USUARIO) instanceof UsuarioSesion usuarioSesion
+                ? usuarioSesion.aUsuario()
+                : null;
     }
 
     public void actualizarUsuario(HttpSession sesion, Usuario usuario) {
