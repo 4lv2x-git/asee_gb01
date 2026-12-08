@@ -1,6 +1,6 @@
 # Subsonic Festival — Backend
 
-Esta es la guía de puesta en marcha de todo el backend. El backend funciona ahora como **un único stack de Docker Compose**, con un contenedor por base de datos y un contenedor por microservicio.
+Esta es la guía de puesta en marcha del backend de Subsonic Festival. El stack Docker Compose de la raíz levanta **el frontend, todos los microservicios del backend y sus bases de datos** bajo el proyecto `subsonic`.
 
 ## Importante: dónde está realmente el código
 
@@ -8,7 +8,7 @@ Esta carpeta `backend/` contiene los microservicios en `components/` y algunos a
 
 Las fuentes reales y la definición del stack están en la raíz del repositorio:
 
-- [`../docker-compose.yml`](../docker-compose.yml) — el stack único del backend (este es el archivo que hay que ejecutar).
+- [`../docker-compose.yml`](../docker-compose.yml) — el stack completo (este es el archivo que hay que ejecutar).
 - [`components/`](components/) — el código fuente y los Dockerfiles de cada microservicio.
 
 Los archivos compose antiguos de cada componente (`components/subsonic-users-auth/docker-compose.yml`, `components/subsonic-inventory-manager/docker-compose.yml` y `components/service-artists-blog/compose.yaml`) siguen ahí como referencia/prueba, pero **no los arranques a la vez que el stack de la raíz**: publican puertos que se solapan.
@@ -20,7 +20,7 @@ Los archivos compose antiguos de cada componente (`components/subsonic-users-aut
 | [`subsonic-users-auth`](components/subsonic-users-auth/) | Python / FastAPI | Acceso, JWT, perfiles, administración y comprobaciones internas de roles. Crea un administrador inicial al arrancar. | MongoDB 7 (`subsonic_users`, replica set `rs0`) | `8000` |
 | [`service-artists-blog`](components/service-artists-blog/) | Python / FastAPI | Fichas de artistas y artículos del blog. Carga seis artistas de demostración si la colección está vacía. Los endpoints de administración y uso interno validan el JWT firmado con el `JWT_SECRET` compartido. | MongoDB 8 (`subsonic_festival`) | `8002` |
 | [`service-festivals`](components/service-festivals/) | Python / FastAPI | Festivales, escaleta y pases (`/eventos`, `/eventos/{id}/escaleta`, `/eventos/{id}/pases`). | PostgreSQL 15 (`festivals_db`) | `8001` |
-| [`subsonic-inventory-manager`](components/subsonic-inventory-manager/) | Java / Spring Boot | Catálogo de productos, stock, pedidos y endpoints internos de verificación. Inicializa el catálogo al arrancar. | PostgreSQL 15 (`inventory_db`) | `8081` |
+| [`subsonic-inventory-manager`](components/subsonic-inventory-manager/) | Java / Spring Boot | Catálogo de productos, stock, pedidos y endpoints internos de verificación. Consulta Festivales para validar pases y actualizar su stock al crear pedidos. | PostgreSQL 15 (`inventory_db`) | `8081` |
 | [`subsonic-grounds`](components/subsonic-grounds/) | Python / FastAPI | Gestión de espacios y recintos (`/api/grounds`), precios y alquileres. | SQLite en su propio volumen | `8004` |
 
 Cada base de datos tiene su **propio contenedor y su propio volumen con nombre**, de modo que los servicios siguen aislados aunque dos de ellos usen MongoDB o PostgreSQL:
@@ -39,7 +39,7 @@ Todos los contenedores comparten la red bridge `subsonic_backend`, así que los 
 
 - Docker Engine con el plugin de Compose (`docker compose`).
 - No hace falta instalar Python, Java, MongoDB ni PostgreSQL en local para el backend.
-- El frontend **no** está incluido: se ejecuta fuera de Docker en el puerto `8080`.
+- El frontend Spring Boot se construye desde [`../frontend/Dockerfile`](../frontend/Dockerfile) y se publica en el puerto `8080`.
 
 ## Arranque del backend
 
@@ -78,9 +78,19 @@ Invoke-WebRequest http://127.0.0.1:8081/inventario/productos # inventario
 
 Todas deben devolver HTTP `200`. La documentación interactiva (Swagger/OpenAPI) está disponible en `/docs` en cada servicio FastAPI, y la interfaz de Springdoc en el servicio de inventario.
 
-## Conectar el frontend
+## Frontend
 
-Arranca el frontend normalmente desde `../frontend`, pero apunta el gateway de eventos a `8001`, porque el puerto `8000` lo ocupa `auth`:
+El frontend es parte del Compose de la raíz y se publica en `http://localhost:8080`.
+Para arrancar solo el servicio web, desde la raíz del repositorio ejecuta:
+
+```powershell
+docker compose up -d frontend
+```
+
+La imagen se construye desde `frontend/Dockerfile` y el contenedor se comunica con
+las APIs mediante los nombres DNS internos de Compose. Para trabajar directamente
+con Maven fuera de Docker, apunta el gateway de eventos a `8001`, porque el puerto
+`8000` del host lo ocupa `auth`:
 
 ```powershell
 $env:GATEWAY_EVENTS_URL = "http://localhost:8001"
@@ -111,6 +121,7 @@ Cambia `ADMIN_PASSWORD`, `JWT_SECRET` e `INTERNAL_API_KEY` en `docker-compose.ym
 ## Configuración y datos
 
 - Toda la configuración del backend está **en línea en `../docker-compose.yml`**. No hay entradas `env_file:`; los antiguos archivos `.env.example`/`.env` no los usa este stack.
+- `FESTIVALS_SERVICE_URL` configura la comunicación interna del gestor de inventario con Festivales (`http://festivals:8000` en Compose; `http://localhost:8001` al ejecutar el servicio fuera de Docker).
 - Las credenciales de PostgreSQL son `postgres` / `postgres` en ambas bases de datos, pero cada una vive en su propio contenedor y volumen.
 - `JWT_SECRET` es compartido por `auth` y `artists-blog` para que los tokens emitidos por auth sean aceptados por el servicio de artistas.
 - `subsonic-users-auth` fija `beanie>=1.26,<2` en [`components/subsonic-users-auth/pyproject.toml`](components/subsonic-users-auth/pyproject.toml). Beanie 2.x no es compatible con Motor 3.x y evitaba que el servicio arrancara.

@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.ArticleDetail;
@@ -24,6 +25,8 @@ import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.SocialLink
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.Song;
 import com.subsonicfestival.frontend.web.Sesion;
 import com.subsonicfestival.frontend.web.Textos;
+import com.subsonicfestival.frontend.web.dto.TokenResponse;
+import com.subsonicfestival.frontend.web.dto.Usuario;
 
 @WebMvcTest(ArtistsBlogController.class)
 @Import({Sesion.class, Textos.class})
@@ -31,6 +34,9 @@ class ArtistsBlogControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private Sesion sesion;
 
     @MockBean
     private ArtistsBlogApiClient apiClient;
@@ -99,6 +105,55 @@ class ArtistsBlogControllerTest {
     }
 
     @Test
+    void roleNavigationIsRenderedOnArtistsAndBlogPages() throws Exception {
+        when(apiClient.listArtists()).thenReturn(List.of());
+        when(apiClient.listArticles(0, 10)).thenReturn(List.of());
+
+        MockHttpSession session = sessionFor("admin");
+
+        mockMvc.perform(get("/artistas").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Panel de gestión")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/admin\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("class=\"user-chip\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Usuario")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(">Gestor</span>")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("images/User.png"))));
+
+        mockMvc.perform(get("/blog").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Panel de gestión")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/admin\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("class=\"user-chip\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(">Gestor</span>")));
+    }
+
+    @Test
+    void providerGetsOnlyItsProductLinkAndCustomerGetsNoManagementLink() throws Exception {
+        when(apiClient.listArtists()).thenReturn(List.of());
+        when(apiClient.listArticles(0, 10)).thenReturn(List.of());
+
+        mockMvc.perform(get("/artistas").session(sessionFor("proveedor")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Mis productos")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "href=\"/proveedor/productos\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(">Proveedor</span>")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Panel de gestión"))));
+
+        mockMvc.perform(get("/blog").session(sessionFor("cliente")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("class=\"user-chip\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(">Cliente</span>")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Panel de gestión"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Mis productos"))));
+    }
+
+    @Test
     void emptyCatalogsRenderHelpfulEmptyStates() throws Exception {
         when(apiClient.listArtists()).thenReturn(List.of());
         when(apiClient.listArticles(0, 10)).thenReturn(List.of());
@@ -162,5 +217,15 @@ class ArtistsBlogControllerTest {
                 .andExpect(view().name("artists-blog/request-error"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Artista no encontrado")));
         verify(apiClient).getArtist("missing");
+    }
+
+    private MockHttpSession sessionFor(String role) {
+        MockHttpSession session = new MockHttpSession();
+        sesion.iniciar(
+                session,
+                new TokenResponse("test-token", "Bearer", 3600),
+                new Usuario("user-1", "Usuario", "user@example.com", role, "activo",
+                        true, null, null, null, null));
+        return session;
     }
 }

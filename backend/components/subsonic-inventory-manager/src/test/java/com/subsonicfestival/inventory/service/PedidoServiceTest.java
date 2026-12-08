@@ -36,6 +36,9 @@ class PedidoServiceTest {
     @Mock
     private InternoService internoService;
 
+    @Mock
+    private FestivalPaseClient festivalPaseClient;
+
     @InjectMocks
     private PedidoServiceImpl pedidoService;
 
@@ -76,6 +79,99 @@ class PedidoServiceTest {
         assertEquals(1, pedidoCreado.getLineas().size());
         assertEquals(2, pedidoCreado.getEntradas().size()); // 2 entradas generadas
         assertEquals(8, producto.getStockDisponible()); // Stock decrementado
+    }
+
+    @Test
+    void testCrearPedidoConPaseDeFestivalActualizaStockYRegistraEntrada() {
+        when(internoService.verificarCliente("usr-001"))
+                .thenReturn(new ComprobacionRolDTO("usr-001", true));
+        when(festivalPaseClient.obtenerPaseDisponible("1", "2", 2))
+                .thenReturn(new FestivalPaseClient.Pase("2", "1", "Pase VIP", 149.0));
+        when(pedidoRepository.save(any(Pedido.class)))
+                .thenAnswer(i -> i.getArgument(0));
+
+        PedidoCreacionDTO creacionDTO = PedidoCreacionDTO.builder()
+                .lineas(List.of(LineaPedidoCreacionDTO.builder()
+                        .productoId("2")
+                        .cantidad(2)
+                        .eventoId("1")
+                        .paseId("2")
+                        .build()))
+                .build();
+
+        PedidoDTO pedidoCreado = pedidoService.crearPedido("usr-001", creacionDTO);
+
+        assertEquals(298.0, pedidoCreado.getImporteTotal());
+        assertEquals("Pase VIP", pedidoCreado.getLineas().get(0).getNombreProducto());
+        assertEquals("2", pedidoCreado.getLineas().get(0).getPaseId());
+        assertEquals(2, pedidoCreado.getEntradas().size());
+        verify(festivalPaseClient).ajustarStock("1", "2", "decrementar", 2);
+        verify(productoRepository, never()).findById("2");
+    }
+
+    @Test
+    void testCrearPedidoMixtoConProductoYPaseDeFestival() {
+        Producto merchandising = Producto.builder()
+                .id("merch-001")
+                .nombre("Camiseta")
+                .precio(40.0)
+                .tipo(TipoProducto.MERCHANDISING)
+                .stockDisponible(10)
+                .build();
+        when(internoService.verificarCliente("usr-001"))
+                .thenReturn(new ComprobacionRolDTO("usr-001", true));
+        when(productoRepository.findById("merch-001"))
+                .thenReturn(Optional.of(merchandising));
+        when(festivalPaseClient.obtenerPaseDisponible("1", "2", 1))
+                .thenReturn(new FestivalPaseClient.Pase("2", "1", "Pase VIP", 149.0));
+        when(pedidoRepository.save(any(Pedido.class)))
+                .thenAnswer(i -> i.getArgument(0));
+
+        PedidoCreacionDTO creacionDTO = PedidoCreacionDTO.builder()
+                .lineas(List.of(
+                        LineaPedidoCreacionDTO.builder()
+                                .productoId("merch-001")
+                                .cantidad(1)
+                                .build(),
+                        LineaPedidoCreacionDTO.builder()
+                                .productoId("2")
+                                .cantidad(1)
+                                .eventoId("1")
+                                .paseId("2")
+                                .build()))
+                .build();
+
+        PedidoDTO pedidoCreado = pedidoService.crearPedido("usr-001", creacionDTO);
+
+        assertEquals(189.0, pedidoCreado.getImporteTotal());
+        assertEquals(2, pedidoCreado.getLineas().size());
+        assertEquals(1, pedidoCreado.getEntradas().size());
+        assertEquals(9, merchandising.getStockDisponible());
+        verify(festivalPaseClient).ajustarStock("1", "2", "decrementar", 1);
+    }
+
+    @Test
+    void testRevierteStockDelPaseSiNoSePuedeGuardarElPedido() {
+        when(internoService.verificarCliente("usr-001"))
+                .thenReturn(new ComprobacionRolDTO("usr-001", true));
+        when(festivalPaseClient.obtenerPaseDisponible("1", "2", 1))
+                .thenReturn(new FestivalPaseClient.Pase("2", "1", "Pase VIP", 149.0));
+        when(pedidoRepository.save(any(Pedido.class)))
+                .thenThrow(new IllegalStateException("No se pudo guardar el pedido"));
+
+        PedidoCreacionDTO creacionDTO = PedidoCreacionDTO.builder()
+                .lineas(List.of(LineaPedidoCreacionDTO.builder()
+                        .productoId("2")
+                        .cantidad(1)
+                        .eventoId("1")
+                        .paseId("2")
+                        .build()))
+                .build();
+
+        assertThrows(IllegalStateException.class, () -> pedidoService.crearPedido("usr-001", creacionDTO));
+
+        verify(festivalPaseClient).ajustarStock("1", "2", "decrementar", 1);
+        verify(festivalPaseClient).ajustarStock("1", "2", "incrementar", 1);
     }
 
     @Test

@@ -57,7 +57,9 @@ class AdminEventosControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin-eventos"))
                 .andExpect(content().string(containsString("Crear festival")))
-                .andExpect(content().string(containsString("Festival")));
+                .andExpect(content().string(containsString("Festival")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("action=\"/logout\""))));
     }
 
     @Test

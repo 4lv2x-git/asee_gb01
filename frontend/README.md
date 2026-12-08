@@ -5,6 +5,11 @@ y **Thymeleaf**. La página principal se sirve como HTML estático con su hoja d
 y `site.js`; el área de acceso, el perfil, los catálogos de artistas y blog y el panel de
 administración se renderizan en el servidor.
 
+Para iniciar toda la aplicación, incluida esta interfaz, sigue las instrucciones del
+[README principal](../README.md). La raíz del repositorio contiene el Compose del stack
+completo y `frontend/Dockerfile` contiene la imagen multi-stage. Las instrucciones Maven
+de esta guía son para ejecutar el frontend de forma independiente durante el desarrollo.
+
 ## Páginas
 
 | Ruta | Descripción |
@@ -128,7 +133,7 @@ ese archivo antes de arrancar si quieres cambiar las credenciales.
 > `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` y `SMTP_PASSWORD`. Sin SMTP, los códigos
 > se generan en la base de datos pero no se envían por correo.
 
-## Arrancar el frontend
+## Arrancar el frontend sin Docker (desarrollo)
 
 ```bash
 cd frontend
@@ -145,7 +150,7 @@ Configura las URL internas según qué microservicios arranques en local:
 | Variable | Servicio | Valor local habitual |
 | --- | --- | --- |
 | `USERS_AUTH_API_URL` | Acceso, perfil y administración (servidor) | `http://localhost:8000` |
-| `GATEWAY_EVENTS_URL` | Festivales y eventos | `http://localhost:8000` si arrancas `service-festivals` |
+| `GATEWAY_EVENTS_URL` | Festivales y eventos | `http://localhost:8001` con el Compose de la raíz |
 | `GATEWAY_ARTISTS_URL` | Artistas y blog | `http://localhost:8002` |
 | `GATEWAY_INVENTORY_URL` | Inventario y pedidos | `http://localhost:8081` |
 | `GATEWAY_GROUNDS_URL` | Recintos | `http://localhost:8004` |

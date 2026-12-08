@@ -356,65 +356,6 @@ function showToast(message) {
     window.setTimeout(() => toast.classList.remove("toast--visible"), 2600);
 }
 
-async function checkout() {
-    if (!state.cart.length) return showToast("El carrito está vacío");
-    if (!state.token) {
-        closeModal("cartModal");
-        openModal("accountModal");
-        showToast("Inicia sesión para finalizar la compra");
-        return;
-    }
-
-    const unsupported = state.cart.filter(item => !item.productId && item.passId);
-    if (unsupported.length) {
-        closeModal("cartModal");
-        showToast("Los pases del cartel se compran desde la tienda oficial");
-        window.setTimeout(() => location.href = "/tienda.html", 900);
-        return;
-    }
-
-    const headers = {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${state.token}`
-    };
-    const userId = currentUserId();
-    if (userId) headers["X-User-Id"] = userId;
-
-    try {
-        const response = await fetch("/api/gateway/orders", {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
-                lineas: state.cart.map(item => {
-                    const line = {
-                        productoId: item.productId || item.passId,
-                        cantidad: item.quantity
-                    };
-                    if (item.eventId) line.eventoId = item.eventId;
-                    if (item.paseId) line.paseId = item.paseId;
-                    return line;
-                })
-            })
-        });
-        const result = await response.json().catch(() => null);
-        if (!response.ok) {
-            if (response.status === 401) {
-                state.token = null;
-                localStorage.removeItem("subsonic-token");
-                closeModal("cartModal");
-                openModal("accountModal");
-            }
-            throw new Error(result?.mensaje || result?.message || result?.detail || `Error ${response.status}`);
-        }
-        state.cart = [];
-        persistCart();
-        closeModal("cartModal");
-        showToast(`Pedido ${result?.id || ""} registrado correctamente`);
-    } catch (error) {
-        showToast(error.message || "No se pudo registrar el pedido");
-    }
-}
-
 async function login(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -437,13 +378,17 @@ async function login(event) {
         updateAccountLink();
         message.textContent = "Sesión iniciada";
         window.setTimeout(() => closeModal("accountModal"), 500);
+        window.Subsonic.resumeCheckout();
     } catch (error) {
         message.textContent = error.message;
     }
 }
 
-document.querySelector("#cartButton").addEventListener("click", () => openModal("cartModal"));
-document.querySelector("#checkoutButton").addEventListener("click", checkout);
+document.querySelector("#cartButton").addEventListener("click", () => {
+    state.cart = window.Subsonic.readCart();
+    renderCart();
+    openModal("cartModal");
+});
 document.querySelector("#loginForm").addEventListener("submit", login);
 document.querySelectorAll("[data-close-modal]").forEach(button => {
     button.addEventListener("click", () => closeModal(button.dataset.closeModal));
@@ -455,6 +400,11 @@ document.querySelector("#togglePassword").addEventListener("click", event => {
     image.src = password.type === "password" ? "images/OjoCerrado.png" : "images/OjoAbierto.png";
 });
 
+window.addEventListener("subsonic:cart-updated", () => {
+    state.cart = window.Subsonic.readCart();
+    renderCart();
+});
+window.Subsonic.initCheckout();
 renderCart();
 updateAccountLink();
 loadFestivals();
