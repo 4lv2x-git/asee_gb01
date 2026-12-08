@@ -20,6 +20,9 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Implementación del servicio de pedido.
+ */
 @Service
 public class PedidoServiceImpl implements PedidoService {
 
@@ -30,6 +33,14 @@ public class PedidoServiceImpl implements PedidoService {
     private final InternoService internoService;
     private final FestivalPaseClient festivalPaseClient;
 
+    /**
+     * Crea una instancia de {@code PedidoServiceImpl} con los valores especificados.
+     *
+     * @param pedidoRepository Repositorio que consulta y persiste pedidos.
+     * @param productoRepository Repositorio JPA utilizado para consultar y persistir productos.
+     * @param internoService Servicio que realiza las comprobaciones internas de autorizaci?n.
+     * @param festivalPaseClient Cliente HTTP del servicio de festivales para consultar y ajustar pases.
+     */
     public PedidoServiceImpl(
             PedidoRepository pedidoRepository,
             ProductoRepository productoRepository,
@@ -41,6 +52,17 @@ public class PedidoServiceImpl implements PedidoService {
         this.festivalPaseClient = festivalPaseClient;
     }
 
+    /**
+     * Crea un pedido con las líneas y cantidades solicitadas.
+     *
+     * @param usuarioId identificador del usuario.
+     * @param pedidoCreacionDTO Datos de las l?neas y cantidades que se solicitan para crear el pedido.
+     *
+     * @return resultado de la operación de pedido.
+     *
+     * @throws ForbiddenException si el usuario no tiene permisos para realizar la operación.
+     * @throws InsufficientStockException si no hay stock suficiente para completar la operación.
+     */
     @Override
     @Transactional
     public PedidoDTO crearPedido(String usuarioId, PedidoCreacionDTO pedidoCreacionDTO) {
@@ -172,6 +194,12 @@ public class PedidoServiceImpl implements PedidoService {
         }
     }
 
+    /**
+     * Restaura el stock de los pases asociado a la operación cancelada.
+     *
+     * @param reservasAplicadas Reservas de pases que deben revertirse si falla la creaci?n del pedido.
+     * @param errorOriginal Fallo que inici? la operaci?n compensatoria y debe seguir propag?ndose.
+     */
     private void restaurarStockPases(List<ReservaPase> reservasAplicadas, RuntimeException errorOriginal) {
         Collections.reverse(reservasAplicadas);
         for (ReservaPase reserva : reservasAplicadas) {
@@ -192,9 +220,23 @@ public class PedidoServiceImpl implements PedidoService {
         }
     }
 
+    /**
+     * Datos de los pases reservados para un pedido.
+     *
+     * @param eventoId identificador del evento.
+     * @param paseId identificador del pase.
+     * @param cantidad cantidad.
+     */
     private record ReservaPase(String eventoId, String paseId, int cantidad) {
     }
 
+    /**
+     * Lista los pedidos asociados al usuario indicado.
+     *
+     * @param usuarioId identificador del usuario.
+     *
+     * @return elementos que cumplen los criterios de consulta.
+     */
     @Override
     @Transactional(readOnly = true)
     public List<PedidoDTO> listarPedidosUsuario(String usuarioId) {
@@ -204,6 +246,16 @@ public class PedidoServiceImpl implements PedidoService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Obtiene el pedido asociado al identificador indicado.
+     *
+     * @param pedidoId identificador del pedido.
+     * @param usuarioId identificador del usuario.
+     *
+     * @return resultado de la operación de reserva pase.
+     *
+     * @throws ForbiddenException si el usuario no tiene permisos para realizar la operación.
+     */
     @Override
     @Transactional(readOnly = true)
     public PedidoDTO obtenerPedidoPorId(String pedidoId, String usuarioId) {
@@ -217,6 +269,17 @@ public class PedidoServiceImpl implements PedidoService {
         return mapToDTO(pedido);
     }
 
+    /**
+     * Solicita la cancelación del pedido indicado por su propietario.
+     *
+     * @param pedidoId identificador del pedido.
+     * @param usuarioId identificador del usuario.
+     *
+     * @return resultado de la operación de reserva pase.
+     *
+     * @throws ConflictException si la operación no es compatible con el estado actual del recurso.
+     * @throws ForbiddenException si el usuario no tiene permisos para realizar la operación.
+     */
     @Override
     @Transactional
     public PedidoDTO solicitarCancelacionPedido(String pedidoId, String usuarioId) {
@@ -245,6 +308,13 @@ public class PedidoServiceImpl implements PedidoService {
         return mapToDTO(guardado);
     }
 
+    /**
+     * Convierte la entidad recibida en su objeto de transferencia.
+     *
+     * @param p Entidad de producto o pedido que se transforma, seg?n el m?todo.
+     *
+     * @return resultado de la operación de reserva pase.
+     */
     private PedidoDTO mapToDTO(Pedido p) {
         List<LineaPedidoDTO> lineas = p.getLineas().stream().map(l -> LineaPedidoDTO.builder()
                 .productoId(l.getProductoId())

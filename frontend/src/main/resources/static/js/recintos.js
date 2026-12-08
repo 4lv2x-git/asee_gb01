@@ -43,10 +43,20 @@ const ROLE_LABELS = {
     gestor: "gestor"
 };
 
+/**
+ * Obtiene la etiqueta visible de un estado de espacio.
+ * @param {string} status Estado recibido del servicio.
+ * @returns {string} Etiqueta localizada.
+ */
 function statusLabel(status) {
     return STATUS_LABELS[String(status || "").toLowerCase()] || "Sin estado";
 }
 
+/**
+ * Determina la clase visual asociada al estado de un espacio.
+ * @param {string} status Estado recibido del servicio.
+ * @returns {string} Clase CSS para la insignia.
+ */
 function statusClass(status) {
     const normalized = String(status || "").toLowerCase();
     if (normalized === "disponible") return "status-badge--ok";
@@ -54,15 +64,28 @@ function statusClass(status) {
     return "status-badge--muted";
 }
 
+/**
+ * Indica si la sesión tiene permisos de gestión de espacios.
+ * @returns {boolean} Si el rol puede gestionar espacios.
+ */
 function isManageRole() {
     const role = currentUserRole();
     return role === "admin" || role === "gestor";
 }
 
+/**
+ * Indica si la sesión pertenece a un proveedor.
+ * @returns {boolean} Si el rol actual es proveedor.
+ */
 function isProvider() {
     return currentUserRole() === "proveedor";
 }
 
+/**
+ * Genera un monograma breve para representar el tipo de espacio.
+ * @param {string} type Nombre del tipo.
+ * @returns {string} Iniciales en mayúsculas.
+ */
 function monogram(type) {
     const clean = String(type || "Espacio").trim();
     const words = clean.split(/\s+/).filter(Boolean);
@@ -72,6 +95,11 @@ function monogram(type) {
     return letters.toUpperCase();
 }
 
+/**
+ * Asigna de forma estable una variante visual al tipo de espacio.
+ * @param {string} type Nombre del tipo.
+ * @returns {string} Sufijo de clase visual.
+ */
 function visualClass(type) {
     const text = String(type || "");
     let hash = 0;
@@ -81,10 +109,16 @@ function visualClass(type) {
     return ["a", "b", "c"][hash];
 }
 
+/**
+ * Devuelve los servicios declarados en un espacio.
+ * @param {Object} ground Espacio consultado.
+ * @returns {Array<string>} Servicios incluidos, o una lista vacía.
+ */
 function servicesOf(ground) {
     return Array.isArray(ground?.servicios_incluidos) ? ground.servicios_incluidos : [];
 }
 
+/** Sincroniza los controles de la página con el rol y la sesión actuales. */
 function updateSessionUi() {
     const logged = isLoggedIn();
     const role = currentUserRole();
@@ -104,12 +138,13 @@ function updateSessionUi() {
     }
 }
 
+/** Calcula y muestra las estadísticas del catálogo de espacios. */
 function updateStats() {
-    const available = state.grounds.filter(ground => String(ground.estado || "").toLowerCase() === "disponible");
-    const types = new Set(state.grounds.map(ground => String(ground.tipo || "").toLowerCase()).filter(Boolean));
+    const available = state.grounds.filter(/** Cuenta los espacios disponibles. */ ground => String(ground.estado || "").toLowerCase() === "disponible");
+    const types = new Set(state.grounds.map(/** Normaliza el tipo de cada espacio. */ ground => String(ground.tipo || "").toLowerCase()).filter(/** Descarta tipos vacíos. */ Boolean));
     const prices = state.grounds
-        .map(ground => Number(ground.precio))
-        .filter(price => Number.isFinite(price));
+        .map(/** Convierte cada precio a número. */ ground => Number(ground.precio))
+        .filter(/** Conserva los precios numéricos válidos. */ price => Number.isFinite(price));
 
     document.querySelector("#statGrounds").textContent = state.grounds.length;
     document.querySelector("#statAvailable").textContent = available.length;
@@ -119,30 +154,31 @@ function updateStats() {
         : "—";
 }
 
+/** Construye los filtros de tipo y registra sus acciones. */
 function renderTypeChips() {
     const container = document.querySelector("#groundTypes");
     const types = Array.from(new Set(
         state.grounds
-            .map(ground => String(ground.tipo || "").trim())
-            .filter(Boolean)
-    )).sort((a, b) => a.localeCompare(b, "es"));
+            .map(/** Obtiene el nombre visible de cada tipo. */ ground => String(ground.tipo || "").trim())
+            .filter(/** Descarta tipos no informados. */ Boolean)
+    )).sort(/** Ordena los tipos alfabéticamente en español. */ (a, b) => a.localeCompare(b, "es"));
 
-    if (state.type !== "todos" && !types.some(type => type.toLowerCase() === state.type)) {
+    if (state.type !== "todos" && !types.some(/** Comprueba que el filtro siga disponible. */ type => type.toLowerCase() === state.type)) {
         state.type = "todos";
     }
 
     container.innerHTML = [
         `<button class="${state.type === "todos" ? "active" : ""}" type="button" data-ground-type="todos">Todos</button>`,
-        ...types.map(type => {
+        ...types.map(/** Genera una opción de filtro para cada tipo. */ type => {
             const key = type.toLowerCase();
             return `<button class="${state.type === key ? "active" : ""}" type="button" data-ground-type="${escapeHtml(key)}">${escapeHtml(type)}</button>`;
         })
     ].join("");
 
-    container.querySelectorAll("[data-ground-type]").forEach(button => {
-        button.addEventListener("click", () => {
+    container.querySelectorAll("[data-ground-type]").forEach(/** Registra cada opción de tipo. */ button => {
+        button.addEventListener("click", /** Aplica el filtro y actualiza la lista. */ () => {
             state.type = button.dataset.groundType;
-            container.querySelectorAll("[data-ground-type]").forEach(candidate => {
+            container.querySelectorAll("[data-ground-type]").forEach(/** Mantiene una sola opción visualmente activa. */ candidate => {
                 candidate.classList.toggle("active", candidate === button);
             });
             renderGrounds();
@@ -150,11 +186,15 @@ function renderTypeChips() {
     });
 }
 
+/**
+ * Filtra y ordena los espacios según los criterios seleccionados.
+ * @returns {Array<Object>} Espacios que coinciden con los criterios.
+ */
 function filteredGrounds() {
     const query = state.query.trim().toLowerCase();
     const maxPrice = Number.isFinite(state.maxPrice) ? state.maxPrice : null;
 
-    const grounds = state.grounds.filter(ground => {
+    const grounds = state.grounds.filter(/** Aplica los filtros de estado, tipo, precio y texto. */ ground => {
         const status = String(ground.estado || "").toLowerCase();
         const type = String(ground.tipo || "").toLowerCase();
         if (state.type !== "todos" && type !== state.type) return false;
@@ -173,7 +213,7 @@ function filteredGrounds() {
         return haystack.includes(query);
     });
 
-    return [...grounds].sort((a, b) => {
+    return [...grounds].sort(/** Ordena los espacios según el criterio elegido. */ (a, b) => {
         if (state.sort === "precio-asc") return Number(a.precio) - Number(b.precio);
         if (state.sort === "precio-desc") return Number(b.precio) - Number(a.precio);
         if (state.sort === "tipo") return String(a.tipo || "").localeCompare(String(b.tipo || ""), "es");
@@ -182,6 +222,12 @@ function filteredGrounds() {
     });
 }
 
+/**
+ * Construye la lista HTML de servicios de un espacio.
+ * @param {Object} ground Espacio cuyos servicios se representarán.
+ * @param {?number} limit Número máximo de servicios visibles.
+ * @returns {string} Marcado de la lista o cadena vacía.
+ */
 function servicesMarkup(ground, limit) {
     const services = servicesOf(ground);
     if (!services.length) return "";
@@ -189,9 +235,10 @@ function servicesMarkup(ground, limit) {
     const extra = limit && services.length > limit
         ? `<li class="ground-service ground-service--more">+${services.length - limit}</li>`
         : "";
-    return `<ul class="ground-services">${visible.map(service => `<li class="ground-service">${escapeHtml(service)}</li>`).join("")}${extra}</ul>`;
+    return `<ul class="ground-services">${visible.map(/** Escapa y representa cada servicio. */ service => `<li class="ground-service">${escapeHtml(service)}</li>`).join("")}${extra}</ul>`;
 }
 
+/** Representa los espacios filtrados y conecta sus acciones disponibles. */
 function renderGrounds() {
     const grid = document.querySelector("#groundGrid");
     const count = document.querySelector("#groundsCount");
@@ -210,7 +257,7 @@ function renderGrounds() {
             </div>
         `;
         const newButton = grid.querySelector("[data-new-ground]");
-        if (newButton) newButton.addEventListener("click", () => openGroundForm());
+        if (newButton) newButton.addEventListener("click", /** Abre el formulario de alta inicial. */ () => openGroundForm());
         return;
     }
 
@@ -226,7 +273,7 @@ function renderGrounds() {
 
     const manage = isManageRole();
 
-    grid.innerHTML = grounds.map(ground => {
+    grid.innerHTML = grounds.map(/** Construye la tarjeta y sus acciones para cada espacio. */ ground => {
         const status = String(ground.estado || "").toLowerCase();
         const available = status === "disponible";
         return `
@@ -257,24 +304,30 @@ function renderGrounds() {
         `;
     }).join("");
 
-    grid.querySelectorAll("[data-view-ground]").forEach(button => {
-        button.addEventListener("click", () => openGroundDetail(button.dataset.viewGround));
+    grid.querySelectorAll("[data-view-ground]").forEach(/** Conecta los controles de detalle. */ button => {
+        button.addEventListener("click", /** Abre el detalle del espacio indicado. */ () => openGroundDetail(button.dataset.viewGround));
     });
-    grid.querySelectorAll("[data-rent-ground]").forEach(button => {
-        button.addEventListener("click", () => rentGround(button.dataset.rentGround));
+    grid.querySelectorAll("[data-rent-ground]").forEach(/** Conecta los controles de reserva. */ button => {
+        button.addEventListener("click", /** Inicia el flujo de reserva seleccionado. */ () => rentGround(button.dataset.rentGround));
     });
-    grid.querySelectorAll("[data-edit-ground]").forEach(button => {
-        button.addEventListener("click", () => openGroundForm(findGround(button.dataset.editGround)));
+    grid.querySelectorAll("[data-edit-ground]").forEach(/** Conecta los controles de edición. */ button => {
+        button.addEventListener("click", /** Abre el formulario con los datos actuales. */ () => openGroundForm(findGround(button.dataset.editGround)));
     });
-    grid.querySelectorAll("[data-delete-ground]").forEach(button => {
-        button.addEventListener("click", () => deleteGround(button.dataset.deleteGround));
+    grid.querySelectorAll("[data-delete-ground]").forEach(/** Conecta los controles de eliminación. */ button => {
+        button.addEventListener("click", /** Inicia el flujo de eliminación seleccionado. */ () => deleteGround(button.dataset.deleteGround));
     });
 }
 
+/**
+ * Busca un espacio cargado por su identificador.
+ * @param {string} groundId Identificador del espacio.
+ * @returns {?Object} Espacio encontrado o null.
+ */
 function findGround(groundId) {
-    return state.grounds.find(ground => ground.id === groundId) || null;
+    return state.grounds.find(/** Busca el identificador solicitado. */ ground => ground.id === groundId) || null;
 }
 
+/** Abre una única vez el espacio indicado por el parámetro de URL. */
 function openDeepLink() {
     if (state.deepLinkDone) return;
     const groundId = new URLSearchParams(window.location.search).get("id");
@@ -285,6 +338,10 @@ function openDeepLink() {
     openGroundDetail(groundId);
 }
 
+/**
+ * Presenta los datos y acciones disponibles de un espacio.
+ * @param {string} groundId Identificador del espacio.
+ */
 function openGroundDetail(groundId) {
     const ground = findGround(groundId);
     if (!ground) {
@@ -349,20 +406,24 @@ function openGroundDetail(groundId) {
 
     const detail = document.querySelector("#groundDetail");
     const rentButton = detail.querySelector("[data-rent-ground]");
-    if (rentButton) rentButton.addEventListener("click", () => rentGround(ground.id));
+    if (rentButton) rentButton.addEventListener("click", /** Inicia la reserva desde el detalle. */ () => rentGround(ground.id));
 
     const editButton = detail.querySelector("[data-edit-ground]");
-    if (editButton) editButton.addEventListener("click", () => {
+    if (editButton) editButton.addEventListener("click", /** Cierra el detalle y abre la edición. */ () => {
         closeModal("groundModal");
         openGroundForm(ground);
     });
 
     const deleteButton = detail.querySelector("[data-delete-ground]");
-    if (deleteButton) deleteButton.addEventListener("click", () => deleteGround(ground.id));
+    if (deleteButton) deleteButton.addEventListener("click", /** Inicia la eliminación desde el detalle. */ () => deleteGround(ground.id));
 
     openModal("groundModal");
 }
 
+/**
+ * Prepara el formulario para crear o editar un espacio.
+ * @param {?Object} ground Espacio existente o null para crear uno nuevo.
+ */
 function openGroundForm(ground = null) {
     const form = document.querySelector("#groundForm");
     form.reset();
@@ -380,13 +441,22 @@ function openGroundForm(ground = null) {
     openModal("groundFormModal");
 }
 
+/**
+ * Separa una lista de servicios escrita como texto delimitado por comas.
+ * @param {string} value Texto introducido en el formulario.
+ * @returns {Array<string>} Servicios recortados y no vacíos.
+ */
 function splitServices(value) {
     return String(value || "")
         .split(",")
-        .map(service => service.trim())
-        .filter(Boolean);
+        .map(/** Elimina espacios sobrantes en cada servicio. */ service => service.trim())
+        .filter(/** Descarta entradas vacías. */ Boolean);
 }
 
+/**
+ * Valida y envía el alta o la edición de un espacio.
+ * @param {SubmitEvent} event Evento de envío del formulario.
+ */
 async function submitGroundForm(event) {
     event.preventDefault();
 
@@ -437,6 +507,10 @@ async function submitGroundForm(event) {
     }
 }
 
+/**
+ * Valida permisos y solicita la reserva de un espacio.
+ * @param {string} groundId Identificador del espacio.
+ */
 async function rentGround(groundId) {
     const ground = findGround(groundId);
     if (!ground) {
@@ -479,6 +553,10 @@ async function rentGround(groundId) {
     }
 }
 
+/**
+ * Confirma y solicita la eliminación de un espacio.
+ * @param {string} groundId Identificador del espacio.
+ */
 async function deleteGround(groundId) {
     const ground = findGround(groundId);
     if (!ground) return;
@@ -494,6 +572,10 @@ async function deleteGround(groundId) {
     }
 }
 
+/**
+ * Carga el catálogo de espacios y actualiza sus vistas dependientes.
+ * @returns {Promise<void>} Resolución tras actualizar el catálogo.
+ */
 async function loadGrounds() {
     const grid = document.querySelector("#groundGrid");
     const count = document.querySelector("#groundsCount");
@@ -520,58 +602,59 @@ async function loadGrounds() {
     }
 }
 
+/** Registra filtros, formularios, sesión y acciones de la página. */
 function initEvents() {
-    document.querySelector("#groundQuery").addEventListener("input", event => {
+    document.querySelector("#groundQuery").addEventListener("input", /** Actualiza la búsqueda mientras se escribe. */ event => {
         state.query = event.target.value;
         renderGrounds();
     });
 
-    document.querySelector("#groundStatus").addEventListener("change", event => {
+    document.querySelector("#groundStatus").addEventListener("change", /** Actualiza el filtro de estado. */ event => {
         state.status = event.target.value;
         renderGrounds();
     });
 
-    document.querySelector("#groundSort").addEventListener("change", event => {
+    document.querySelector("#groundSort").addEventListener("change", /** Actualiza el criterio de ordenación. */ event => {
         state.sort = event.target.value;
         renderGrounds();
     });
 
-    document.querySelector("#groundMaxPrice").addEventListener("input", event => {
+    document.querySelector("#groundMaxPrice").addEventListener("input", /** Actualiza el precio máximo aplicado. */ event => {
         const value = Number(event.target.value);
         state.maxPrice = event.target.value !== "" && Number.isFinite(value) ? value : null;
         renderGrounds();
     });
 
-    document.querySelector("#newGroundButton").addEventListener("click", () => openGroundForm());
+    document.querySelector("#newGroundButton").addEventListener("click", /** Abre el formulario de alta. */ () => openGroundForm());
     document.querySelector("#groundForm").addEventListener("submit", submitGroundForm);
 
-    document.querySelector("#groundsLogoutButton").addEventListener("click", () => {
+    document.querySelector("#groundsLogoutButton").addEventListener("click", /** Cierra la sesión local y actualiza la interfaz. */ () => {
         setToken(null);
         updateSessionUi();
         toast("Sesión cerrada");
         renderGrounds();
     });
 
-    document.querySelector("#cartButton").addEventListener("click", () => {
+    document.querySelector("#cartButton").addEventListener("click", /** Abre la tienda desde el acceso al carrito. */ () => {
         window.location.href = "/tienda.html";
     });
 
     initModalCloseButtons();
     initHeader();
-    initLoginModal(() => {
+    initLoginModal(/** Actualiza permisos y reanuda la reserva tras el acceso. */ () => {
         updateSessionUi();
         renderGrounds();
         if (state.pendingRentId) {
             const groundId = state.pendingRentId;
             state.pendingRentId = null;
-            window.setTimeout(() => openGroundDetail(groundId), 400);
+            window.setTimeout(/** Abre el detalle de la reserva pendiente tras actualizar la vista. */ () => openGroundDetail(groundId), 400);
         }
     });
 }
 
 updateSessionUi();
 initEvents();
-Promise.resolve(window.SubsonicSessionReady).then(() => {
+Promise.resolve(window.SubsonicSessionReady).then(/** Carga el catálogo al resolver la sesión inicial. */ () => {
     updateSessionUi();
     loadGrounds();
 });

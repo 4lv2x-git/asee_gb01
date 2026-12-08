@@ -1,3 +1,5 @@
+"""Carga de datos iniciales de festivales a través de la API HTTP del servicio."""
+
 import base64
 import hashlib
 import hmac
@@ -11,6 +13,7 @@ JWT_SECRET = os.getenv("JWT_SECRET", "dev-only-cambia-esto")
 
 
 def create_manager_token():
+    """Firma un token temporal de administrador para ejecutar el sembrado."""
     issued_at = int(time.time())
     header = {"alg": "HS256", "typ": "JWT"}
     payload = {
@@ -21,6 +24,14 @@ def create_manager_token():
     }
 
     def encode(part):
+        """Codifica una sección JWT en Base64 URL-safe sin padding.
+
+        Args:
+            part: Diccionario de cabecera o claims que se serializa.
+
+        Returns:
+            Sección codificada del token JWT.
+        """
         data = json.dumps(part, separators=(",", ":")).encode("utf-8")
         return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
@@ -38,6 +49,17 @@ MANAGER_TOKEN = create_manager_token()
 
 
 def request(method, path, payload=None, authenticated=False):
+    """Envía una petición JSON al servicio de festivales.
+
+    Args:
+        method: Verbo HTTP de la petición.
+        path: Ruta relativa de la API.
+        payload: Datos JSON opcionales para el cuerpo.
+        authenticated: Indica si se adjunta el token del gestor.
+
+    Returns:
+        JSON de respuesta o `None` para respuestas HTTP 204.
+    """
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if authenticated:

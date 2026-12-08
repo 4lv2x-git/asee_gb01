@@ -5,6 +5,7 @@ from app.schemas.common import CamelModel
 
 
 class Usuario(CamelModel):
+    """Representación pública de la cuenta; excluye contraseña y datos internos."""
     id: str
     nombre: str
     correo: EmailStr
@@ -18,6 +19,7 @@ class Usuario(CamelModel):
 
 
 class UsuarioRegistro(CamelModel):
+    """Datos permitidos al registrar una cuenta de cliente o proveedor."""
     nombre: str = Field(min_length=1)
     correo: EmailStr
     password: str = Field(min_length=8)
@@ -28,6 +30,7 @@ class UsuarioRegistro(CamelModel):
 
     @model_validator(mode="after")
     def validate_role(self):
+        """Exige roles registrables y los datos comerciales de un proveedor."""
         if self.rol not in {Rol.CLIENTE, Rol.PROVEEDOR}:
             raise ValueError("Solo se permite registrar cliente o proveedor")
         if self.rol == Rol.PROVEEDOR and not self.tipo_servicio:
@@ -38,6 +41,7 @@ class UsuarioRegistro(CamelModel):
 
 
 class UsuarioEdicion(CamelModel):
+    """Campos opcionales que se pueden modificar en un perfil o cuenta."""
     nombre: str | None = Field(default=None, min_length=1)
     direccion: str | None = None
     empresa: str | None = Field(default=None, max_length=200)
@@ -46,6 +50,14 @@ class UsuarioEdicion(CamelModel):
 
 
 def user_to_schema(user) -> Usuario:
+    """Convierte un documento Beanie en la respuesta pública de usuario.
+
+    Args:
+        user: Documento persistido de la cuenta.
+
+    Returns:
+        Modelo de respuesta sin hash de contraseña ni token interno.
+    """
     return Usuario(
         id=str(user.id),
         nombre=user.nombre,

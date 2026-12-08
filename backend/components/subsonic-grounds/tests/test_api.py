@@ -1,3 +1,5 @@
+"""Pruebas de integración HTTP para permisos y ciclo de vida de espacios."""
+
 import gc
 import os
 from pathlib import Path
@@ -14,6 +16,7 @@ client = TestClient(app)
 
 
 def test_ground_create_list_detail_update_delete():
+    """Comprueba permisos, consulta, alquiler y eliminación de un espacio."""
     payload = {
         "evento_id": "1",
         "tipo": "Comida",
@@ -72,6 +75,7 @@ def test_ground_create_list_detail_update_delete():
 
 
 def teardown_module():
+    """Libera el motor de prueba y elimina el archivo SQLite temporal."""
     engine.dispose()
     gc.collect()
     Path("test-grounds.db").unlink(missing_ok=True)

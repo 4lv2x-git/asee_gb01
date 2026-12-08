@@ -24,12 +24,25 @@ public class EventosClient {
     private final RestTemplate restTemplate;
     private final String baseUrl;
 
+    /**
+     * Crea una instancia de {@code EventosClient} con los valores especificados.
+     *
+     * @param restTemplate Cliente HTTP de Spring usado para comunicarse con el servicio remoto.
+     * @param baseUrl URL base del servicio remoto.
+     */
     public EventosClient(RestTemplate restTemplate,
                          @Value("${gateway.events-url}") String baseUrl) {
         this.restTemplate = restTemplate;
         this.baseUrl = sinBarraFinal(baseUrl);
     }
 
+    /**
+     * Ejecuta la operación de eventos solicitada.
+     *
+     * @return elementos que cumplen los criterios de consulta.
+     *
+     * @throws ServicioExternoException si falla la comunicación con el servicio externo.
+     */
     public List<Evento> listar() {
         try {
             PaginaEventos pagina = restTemplate.getForObject(
@@ -43,6 +56,16 @@ public class EventosClient {
         }
     }
 
+    /**
+     * Crea el recurso a partir de los datos validados del formulario.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     * @param evento Evento cuyos datos o pases se consultan.
+     *
+     * @return resultado de la operación de eventos.
+     *
+     * @throws ServicioExternoException si falla la comunicación con el servicio externo.
+     */
     public Evento crear(String token, EventoCreacion evento) {
         try {
             return restTemplate.exchange(
@@ -55,6 +78,17 @@ public class EventosClient {
         }
     }
 
+    /**
+     * Cambia la operación de estado.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param estado Estado actual o estado solicitado del recurso, seg?n la operaci?n.
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     *
+     * @return resultado de la operación de eventos.
+     *
+     * @throws ServicioExternoException si falla la comunicación con el servicio externo.
+     */
     public Evento cambiarEstado(String id, String estado, String token) {
         try {
             ResponseEntity<Evento> response = restTemplate.exchange(
@@ -68,6 +102,14 @@ public class EventosClient {
         }
     }
 
+    /**
+     * Ejecuta la operación de eventos solicitada.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     *
+     * @throws ServicioExternoException si falla la comunicación con el servicio externo.
+     */
     public void eliminar(String id, String token) {
         try {
             restTemplate.exchange(
@@ -81,6 +123,16 @@ public class EventosClient {
         }
     }
 
+    /**
+     * Gestiona la operación de autenticada.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     * @param cuerpo Cuerpo de la solicitud HTTP que se env?a al servicio remoto.
+     *
+     * @return resultado de la operación de eventos.
+     *
+     * @throws IllegalArgumentException si alguno de los argumentos no es válido.
+     */
     private static HttpEntity<?> solicitudAutenticada(String token, Object cuerpo) {
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException("Se necesita una sesión de gestor para administrar festivales.");
@@ -91,16 +143,50 @@ public class EventosClient {
         return new HttpEntity<>(cuerpo, headers);
     }
 
+    /**
+     * Elimina la barra final de la ruta indicada, si existe.
+     *
+     * @param url URL del endpoint remoto al que se env?a la solicitud.
+     *
+     * @return texto resultante de la operación.
+     */
     private static String sinBarraFinal(String url) {
         return url != null && url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 
+    /**
+     * Página de resultados devuelta por el servicio de festivales.
+     *
+     * @param data eventos de la página.
+     * @param paginacion metadatos de paginación.
+     */
     public record PaginaEventos(List<Evento> data, Paginacion paginacion) {
     }
 
+    /**
+     * Metadatos de paginación de los resultados de festivales.
+     *
+     * @param page número de página solicitada
+     * @param limit cantidad máxima de resultados por página
+     * @param total total de resultados.
+     * @param totalPages valor de totalPages asociado al tipo Paginacion.
+     */
     public record Paginacion(Integer page, Integer limit, Integer total, Integer totalPages) {
     }
 
+    /**
+     * Datos de un evento publicado por el servicio de festivales.
+     *
+     * @param id identificador de evento.
+     * @param nombre nombre.
+     * @param descripcion descripción.
+     * @param fechaInicio fecha de inicio.
+     * @param fechaFin fecha y hora de finalización del evento
+     * @param ubicacion valor de ubicacion asociado al tipo Evento.
+     * @param imagenUrl URL de la imagen.
+     * @param estado estado.
+     * @param aforo valor de aforo asociado al tipo Evento.
+     */
     public record Evento(
             String id,
             String nombre,
@@ -113,6 +199,16 @@ public class EventosClient {
             Integer aforo) {
     }
 
+    /**
+     * Ubicación de un festival.
+     *
+     * @param nombre nombre.
+     * @param direccion dirección.
+     * @param ciudad ciudad.
+     * @param pais país donde se celebra el festival
+     * @param latitud valor de latitud asociado al tipo Ubicacion.
+     * @param longitud valor de longitud asociado al tipo Ubicacion.
+     */
     public record Ubicacion(
             String nombre,
             String direccion,
@@ -122,6 +218,18 @@ public class EventosClient {
             Double longitud) {
     }
 
+    /**
+     * Datos necesarios para crear un evento.
+     *
+     * @param nombre nombre.
+     * @param descripcion descripción.
+     * @param fechaInicio fecha de inicio.
+     * @param fechaFin fecha y hora de finalización del evento
+     * @param ubicacion valor de ubicacion asociado al tipo EventoCreacion.
+     * @param imagenUrl URL de la imagen.
+     * @param estado estado.
+     * @param aforo valor de aforo asociado al tipo EventoCreacion.
+     */
     public record EventoCreacion(
             String nombre,
             String descripcion,

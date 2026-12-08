@@ -23,12 +23,25 @@ public class InventarioClient {
     private final RestTemplate restTemplate;
     private final String baseUrl;
 
+    /**
+     * Crea una instancia de {@code InventarioClient} con los valores especificados.
+     *
+     * @param restTemplate Cliente HTTP de Spring usado para comunicarse con el servicio remoto.
+     * @param baseUrl URL base del servicio remoto.
+     */
     public InventarioClient(RestTemplate restTemplate,
                             @Value("${gateway.inventory-url}") String baseUrl) {
         this.restTemplate = restTemplate;
         this.baseUrl = sinBarraFinal(baseUrl);
     }
 
+    /**
+     * Ejecuta la operación de inventario solicitada.
+     *
+     * @return elementos que cumplen los criterios de consulta.
+     *
+     * @throws ServicioExternoException si falla la comunicación con el servicio externo.
+     */
     public List<Producto> listar() {
         try {
             Producto[] productos = restTemplate.getForObject(
@@ -39,6 +52,15 @@ public class InventarioClient {
         }
     }
 
+    /**
+     * Lista la operación de propios.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     *
+     * @return elementos que cumplen los criterios de consulta.
+     *
+     * @throws ServicioExternoException si falla la comunicación con el servicio externo.
+     */
     public List<Producto> listarPropios(String token) {
         try {
             ResponseEntity<Producto[]> response = restTemplate.exchange(
@@ -53,6 +75,16 @@ public class InventarioClient {
         }
     }
 
+    /**
+     * Crea un producto con los datos proporcionados.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     * @param producto Producto que se consulta, actualiza o elimina.
+     *
+     * @return resultado de la operación de inventario.
+     *
+     * @throws ServicioExternoException si falla la comunicación con el servicio externo.
+     */
     public Producto crearProducto(String token, ProductoCreacion producto) {
         try {
             return restTemplate.postForObject(
@@ -64,6 +96,14 @@ public class InventarioClient {
         }
     }
 
+    /**
+     * Elimina el producto indicado.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     *
+     * @throws ServicioExternoException si falla la comunicación con el servicio externo.
+     */
     public void eliminarProducto(String token, String id) {
         try {
             restTemplate.exchange(
@@ -77,6 +117,13 @@ public class InventarioClient {
         }
     }
 
+    /**
+     * Ejecuta la operación de inventario solicitada.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     *
+     * @return resultado de la operación de inventario.
+     */
     private static HttpHeaders cabeceras(String token) {
         HttpHeaders headers = new HttpHeaders();
         if (token != null && !token.isBlank()) {
@@ -85,6 +132,13 @@ public class InventarioClient {
         return headers;
     }
 
+    /**
+     * Gestiona la operación de de error.
+     *
+     * @param exception Excepci?n cuya informaci?n se transforma o propaga.
+     *
+     * @return texto resultante de la operación.
+     */
     private static String mensajeDeError(RestClientException exception) {
         if (exception instanceof org.springframework.web.client.RestClientResponseException response) {
             return switch (response.getStatusCode().value()) {
@@ -97,10 +151,27 @@ public class InventarioClient {
         return SERVICIO_NO_DISPONIBLE;
     }
 
+    /**
+     * Elimina la barra final de la ruta indicada, si existe.
+     *
+     * @param url URL del endpoint remoto al que se env?a la solicitud.
+     *
+     * @return texto resultante de la operación.
+     */
     private static String sinBarraFinal(String url) {
         return url != null && url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 
+    /**
+     * Representación de un producto de inventario en la interfaz.
+     *
+     * @param id identificador de producto.
+     * @param nombre nombre.
+     * @param descripcion descripción.
+     * @param precio precio.
+     * @param tipo tipo.
+     * @param stockDisponible stock disponible.
+     */
     public record Producto(
             String id,
             String nombre,
@@ -110,6 +181,15 @@ public class InventarioClient {
             Integer stockDisponible) {
     }
 
+    /**
+     * Datos necesarios para crear un producto de inventario.
+     *
+     * @param nombre nombre.
+     * @param descripcion descripción.
+     * @param precio precio.
+     * @param tipo tipo.
+     * @param stockDisponible stock disponible.
+     */
     public record ProductoCreacion(
             String nombre,
             String descripcion,

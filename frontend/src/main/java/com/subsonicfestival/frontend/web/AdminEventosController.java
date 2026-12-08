@@ -38,11 +38,26 @@ public class AdminEventosController {
     private final EventosClient client;
     private final Sesion sesion;
 
+    /**
+     * Crea una instancia de {@code AdminEventosController} con los valores especificados.
+     *
+     * @param client cliente que realiza la comunicación con el servicio.
+     * @param sesion sesión asociada al usuario.
+     */
     public AdminEventosController(EventosClient client, Sesion sesion) {
         this.client = client;
         this.sesion = sesion;
     }
 
+    /**
+     * Prepara la vista del panel con los datos y filtros disponibles.
+     *
+     * @param q texto utilizado para buscar coincidencias.
+     * @param estado Estado actual o estado solicitado del recurso, seg?n la operaci?n.
+     * @param model modelo de vista que recibirá los datos.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @GetMapping("/admin/eventos")
     public String panel(
             @RequestParam(required = false, defaultValue = "") String q,
@@ -52,6 +67,17 @@ public class AdminEventosController {
         return "admin-eventos";
     }
 
+    /**
+     * Crea el recurso a partir de los datos validados del formulario.
+     *
+     * @param form Datos validados enviados desde el formulario web.
+     * @param resultado resultado de validación del formulario.
+     * @param request solicitud HTTP asociada a la operación.
+     * @param model modelo de vista que recibirá los datos.
+     * @param redireccion Atributos temporales que Spring conservar? al completar la redirecci?n.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @PostMapping("/admin/eventos")
     public String crear(
             @Valid @ModelAttribute("eventoForm") EventoCreacionForm form,
@@ -87,20 +113,20 @@ public class AdminEventosController {
         }
 
         Ubicacion ubicacion = new Ubicacion(
-                limpiar(form.getNombreUbicacion()),
-                limpiar(form.getDireccion()),
-                limpiar(form.getCiudad()),
-                limpiar(form.getPais()),
+                TextoFormulario.limpiar(form.getNombreUbicacion()),
+                TextoFormulario.limpiar(form.getDireccion()),
+                TextoFormulario.limpiar(form.getCiudad()),
+                TextoFormulario.limpiar(form.getPais()),
                 form.getLatitud(),
                 form.getLongitud());
         try {
             client.crear(sesion.token(request.getSession(false)), new EventoCreacion(
                     form.getNombre().trim(),
-                    limpiar(form.getDescripcion()),
+                    TextoFormulario.limpiar(form.getDescripcion()),
                     form.getFechaInicio().toString(),
                     form.getFechaFin().toString(),
                     ubicacion,
-                    limpiar(form.getImagenUrl()),
+                    TextoFormulario.limpiar(form.getImagenUrl()),
                     form.getEstado(),
                     form.getAforo()));
             redireccion.addFlashAttribute("exito", "Festival creado correctamente.");
@@ -110,6 +136,16 @@ public class AdminEventosController {
         return "redirect:/admin/eventos";
     }
 
+    /**
+     * Cambia la operación de estado.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param estado Estado actual o estado solicitado del recurso, seg?n la operaci?n.
+     * @param request solicitud HTTP asociada a la operación.
+     * @param redireccion Atributos temporales que Spring conservar? al completar la redirecci?n.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @PostMapping("/admin/eventos/{id}/estado")
     public String cambiarEstado(
             @PathVariable String id,
@@ -129,6 +165,15 @@ public class AdminEventosController {
         return "redirect:/admin/eventos";
     }
 
+    /**
+     * Ejecuta la operación de la gestión de eventos solicitada.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param request solicitud HTTP asociada a la operación.
+     * @param redireccion Atributos temporales que Spring conservar? al completar la redirecci?n.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @PostMapping("/admin/eventos/{id}/eliminar")
     public String eliminar(
             @PathVariable String id,
@@ -143,6 +188,14 @@ public class AdminEventosController {
         return "redirect:/admin/eventos";
     }
 
+    /**
+     * Prepara la operación de panel.
+     *
+     * @param q texto utilizado para buscar coincidencias.
+     * @param estado Estado actual o estado solicitado del recurso, seg?n la operaci?n.
+     * @param model modelo de vista que recibirá los datos.
+     * @param form Datos validados enviados desde el formulario web.
+     */
     private void prepararPanel(
             String q,
             String estado,
@@ -176,6 +229,15 @@ public class AdminEventosController {
         model.addAttribute("eventoForm", form);
     }
 
+    /**
+     * Ejecuta la operación de la gestión de eventos solicitada.
+     *
+     * @param eventos Eventos incluidos en el resultado de la consulta.
+     * @param q texto utilizado para buscar coincidencias.
+     * @param estado Estado actual o estado solicitado del recurso, seg?n la operaci?n.
+     *
+     * @return elementos que cumplen los criterios de consulta.
+     */
     private static List<Evento> filtrar(List<Evento> eventos, String q, String estado) {
         String termino = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
         return eventos.stream()
@@ -187,6 +249,14 @@ public class AdminEventosController {
                 .toList();
     }
 
+    /**
+     * Comprueba la operación de texto.
+     *
+     * @param evento Evento cuyos datos o pases se consultan.
+     * @param termino Texto que se usa como criterio de b?squeda.
+     *
+     * @return {@code true} si se cumple la condición descrita; {@code false} en caso contrario.
+     */
     private static boolean coincideTexto(Evento evento, String termino) {
         if (termino.isEmpty()) {
             return true;
@@ -200,13 +270,18 @@ public class AdminEventosController {
                 .anyMatch(valor -> valor != null && valor.toLowerCase(Locale.ROOT).contains(termino));
     }
 
+    /**
+     * Cuenta la operación de estado.
+     *
+     * @param eventos Eventos incluidos en el resultado de la consulta.
+     * @param estado Estado actual o estado solicitado del recurso, seg?n la operaci?n.
+     *
+     * @return resultado de la operación de la gestión de eventos.
+     */
     private static long contarEstado(List<Evento> eventos, String estado) {
         return eventos.stream()
                 .filter(evento -> estado.equalsIgnoreCase(evento.estado()))
                 .count();
     }
 
-    private static String limpiar(String valor) {
-        return valor == null || valor.isBlank() ? null : valor.trim();
-    }
 }

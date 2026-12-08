@@ -117,6 +117,29 @@ Para desarrollar el frontend sin Docker, instala JDK 17+ y Maven 3.8+ y ejecuta:
 mvn -f frontend\pom.xml spring-boot:run
 ```
 
+Si el frontend corre con Maven y los microservicios con Docker Compose, configura
+las URL del host (no los nombres DNS internos de Docker):
+
+| Variable | URL local |
+| --- | --- |
+| `USERS_AUTH_API_URL` | `http://localhost:8000` |
+| `GATEWAY_AUTH_URL` | `http://localhost:8000` |
+| `GATEWAY_EVENTS_URL` | `http://localhost:8001` |
+| `GATEWAY_ARTISTS_URL` | `http://localhost:8002` |
+| `GATEWAY_GROUNDS_URL` | `http://localhost:8004` |
+| `GATEWAY_INVENTORY_URL` | `http://localhost:8081` |
+
+El frontend en Maven y el contenedor `frontend` usan el mismo puerto `8080`; detén
+uno antes de iniciar el otro. Para ejecutar el stack completo, usa el Compose de
+la raíz. Los archivos Compose antiguos que permanecen en algunos componentes son
+configuraciones independientes y pueden publicar puertos en conflicto; no los
+arranques junto al stack principal.
+
+Las vistas Thymeleaf mantienen la autenticación en una sesión del servidor y el
+navegador recibe la cookie `JSESSIONID`. El flujo heredado de la tienda conserva
+un token separado en `localStorage`; no sustituye la sesión necesaria para
+acceder al perfil o a la administración.
+
 En Compose, el frontend llama a los servicios por sus nombres internos (`auth`, `festivals`, `artists-blog`, `inventory-manager` y `grounds`). No uses las direcciones `localhost` del host desde dentro del contenedor.
 
 ### Detener los servicios
@@ -158,7 +181,7 @@ Los datos se guardan en bases de datos con volúmenes persistentes; reiniciar o 
 
 Al cambiar el grupo de Compose de `subsonic-backend` a `subsonic`, Docker puede avisar que los volúmenes existentes conservan etiquetas del nombre anterior. Compose reutiliza los mismos volúmenes por nombre; no se han borrado ni migrado los datos.
 
-Algunos servicios pueden cargar datos de demostración cuando sus catálogos están vacíos. Los festivales, productos, pedidos, usuarios y reservas se almacenan en sus respectivos servicios. Para eliminar todos los datos locales de Compose se necesita borrar los volúmenes con `docker compose down -v`.
+Algunos servicios pueden cargar datos de demostración cuando sus catálogos están vacíos. Artists & Blog carga seis fichas de artistas cuando su colección está vacía y limpia biografías heredadas de esas fichas. Los festivales, productos, pedidos, usuarios y reservas se almacenan en sus respectivos servicios. Para eliminar todos los datos locales de Compose se necesita borrar los volúmenes con `docker compose down -v`.
 
 ## Pruebas
 
@@ -181,6 +204,25 @@ Set-Location backend\components\subsonic-users-auth
 python -m pip install -e ".[test]"
 python -m pytest
 ```
+
+Otros servicios Python (instala las dependencias y ejecuta las pruebas desde cada directorio):
+
+```powershell
+Set-Location backend\components\service-artists-blog
+python -m pip install -r requirements.txt pytest httpx
+python -m pytest
+
+Set-Location ..\service-festivals
+python -m pip install -r requirements.txt pytest httpx
+python -m pytest
+
+Set-Location ..\subsonic-grounds
+python -m pip install -r requirements.txt pytest httpx
+python -m pytest
+```
+
+La documentación interactiva de las API FastAPI se sirve en `/docs`. Los contratos
+OpenAPI versionados del proyecto están en `docs/openapi/`.
 
 ## Estructura principal
 

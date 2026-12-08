@@ -9,15 +9,33 @@ import com.subsonicfestival.inventory.repository.EntradaAdquiridaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Implementación del servicio de entrada.
+ */
 @Service
 public class EntradaServiceImpl implements EntradaService {
 
     private final EntradaAdquiridaRepository entradaRepository;
 
+    /**
+     * Crea una instancia de {@code EntradaServiceImpl} con los valores especificados.
+     *
+     * @param entradaRepository Repositorio que consulta y persiste entradas adquiridas.
+     */
     public EntradaServiceImpl(EntradaAdquiridaRepository entradaRepository) {
         this.entradaRepository = entradaRepository;
     }
 
+    /**
+     * Obtiene la operación de entrada por identificador.
+     *
+     * @param entradaId Identificador de la entrada que se consulta o cuya cancelaci?n se solicita.
+     * @param usuarioId identificador del usuario.
+     *
+     * @return resultado de la operación de entrada.
+     *
+     * @throws ForbiddenException si el usuario no tiene permisos para realizar la operación.
+     */
     @Override
     @Transactional(readOnly = true)
     public EntradaAdquiridaDTO obtenerEntradaPorId(String entradaId, String usuarioId) {
@@ -31,6 +49,17 @@ public class EntradaServiceImpl implements EntradaService {
         return mapToDTO(entrada);
     }
 
+    /**
+     * Solicita la cancelación del pedido indicado.
+     *
+     * @param entradaId Identificador de la entrada que se consulta o cuya cancelaci?n se solicita.
+     * @param usuarioId identificador del usuario.
+     *
+     * @return resultado de la operación de entrada.
+     *
+     * @throws ConflictException si la operación no es compatible con el estado actual del recurso.
+     * @throws ForbiddenException si el usuario no tiene permisos para realizar la operación.
+     */
     @Override
     @Transactional
     public EntradaAdquiridaDTO solicitarCancelacion(String entradaId, String usuarioId) {
@@ -51,6 +80,13 @@ public class EntradaServiceImpl implements EntradaService {
         return mapToDTO(guardada);
     }
 
+    /**
+     * Convierte la entidad recibida en su objeto de transferencia.
+     *
+     * @param e Evento o excepci?n procesados por el m?todo, seg?n su contexto.
+     *
+     * @return resultado de la operación de entrada.
+     */
     private EntradaAdquiridaDTO mapToDTO(EntradaAdquirida e) {
         return EntradaAdquiridaDTO.builder()
                 .id(e.getId())

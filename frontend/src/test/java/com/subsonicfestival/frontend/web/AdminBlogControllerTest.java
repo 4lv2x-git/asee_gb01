@@ -26,6 +26,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
+/**
+ * Pruebas automatizadas de administración blog controlador.
+ */
 @WebMvcTest(AdminBlogController.class)
 @Import({Sesion.class, Textos.class})
 class AdminBlogControllerTest {
@@ -39,6 +42,11 @@ class AdminBlogControllerTest {
     @MockBean
     private ArtistsBlogApiClient apiClient;
 
+    /**
+     * Gestiona la operación de sesión.
+     *
+     * @return resultado de la operación de la gestión del blog.
+     */
     private MockHttpSession gestorSession() {
         MockHttpSession httpSession = new MockHttpSession();
         sesion.iniciar(
@@ -49,6 +57,11 @@ class AdminBlogControllerTest {
         return httpSession;
     }
 
+    /**
+     * Gestiona la operación de panel lista articles for gestor.
+     *
+     * @throws Exception si la operación no puede completarse correctamente.
+     */
     @Test
     void blogPanelListsArticlesForGestor() throws Exception {
         when(apiClient.listArticles(0, 100)).thenReturn(List.of(
@@ -62,6 +75,11 @@ class AdminBlogControllerTest {
                 .andExpect(content().string(containsString("Publicar artículo")));
     }
 
+    /**
+     * Gestiona la operación de puede publicar artículo with sesión identidad.
+     *
+     * @throws Exception si la operación no puede completarse correctamente.
+     */
     @Test
     void gestorCanPublishArticleWithSessionIdentity() throws Exception {
         when(apiClient.createArticle(eq("token"), any(ArticleRegistration.class)))

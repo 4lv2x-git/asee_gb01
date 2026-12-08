@@ -8,10 +8,21 @@ package com.subsonicfestival.frontend.web;
  */
 public class ServicioExternoException extends RuntimeException {
 
+    /**
+     * Crea una instancia de {@code ServicioExternoException} con los valores especificados.
+     *
+     * @param mensaje Texto descriptivo que acompa?a el resultado o el error.
+     */
     public ServicioExternoException(String mensaje) {
         super(mensaje);
     }
 
+    /**
+     * Crea una instancia de {@code ServicioExternoException} con los valores especificados.
+     *
+     * @param mensaje Texto descriptivo que acompa?a el resultado o el error.
+     * @param causa Excepci?n original que explica el fallo de la operaci?n.
+     */
     public ServicioExternoException(String mensaje, Throwable causa) {
         super(mensaje, causa);
     }

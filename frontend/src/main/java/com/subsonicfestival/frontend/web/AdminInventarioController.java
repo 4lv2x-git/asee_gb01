@@ -30,11 +30,27 @@ public class AdminInventarioController {
     private final InventarioClient client;
     private final Sesion sesion;
 
+    /**
+     * Crea una instancia de {@code AdminInventarioController} con los valores especificados.
+     *
+     * @param client cliente que realiza la comunicación con el servicio.
+     * @param sesion sesión asociada al usuario.
+     */
     public AdminInventarioController(InventarioClient client, Sesion sesion) {
         this.client = client;
         this.sesion = sesion;
     }
 
+    /**
+     * Prepara la vista del panel con los datos y filtros disponibles.
+     *
+     * @param q texto utilizado para buscar coincidencias.
+     * @param tipo Tipo o categor?a del recurso que se consulta o configura.
+     * @param stock Unidades disponibles del producto.
+     * @param model modelo de vista que recibirá los datos.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @GetMapping("/admin/inventario")
     public String panel(
             @RequestParam(required = false, defaultValue = "") String q,
@@ -73,6 +89,15 @@ public class AdminInventarioController {
         return "admin-inventario";
     }
 
+    /**
+     * Ejecuta la operación de la gestión del inventario solicitada.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param sesionHttp Sesi?n HTTP desde la que se lee o modifica la autenticaci?n local.
+     * @param redireccion Atributos temporales que Spring conservar? al completar la redirecci?n.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @PostMapping("/admin/inventario/{id}/eliminar")
     public String eliminar(
             @PathVariable String id,
@@ -87,6 +112,16 @@ public class AdminInventarioController {
         return "redirect:/admin/inventario";
     }
 
+    /**
+     * Ejecuta la operación de la gestión del inventario solicitada.
+     *
+     * @param productos Productos que forman el resultado de la consulta.
+     * @param q texto utilizado para buscar coincidencias.
+     * @param tipo Tipo o categor?a del recurso que se consulta o configura.
+     * @param stock Unidades disponibles del producto.
+     *
+     * @return elementos que cumplen los criterios de consulta.
+     */
     private static List<Producto> filtrar(
             List<Producto> productos, String q, String tipo, String stock) {
         String termino = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
@@ -99,6 +134,14 @@ public class AdminInventarioController {
                 .toList();
     }
 
+    /**
+     * Comprueba la operación de stock.
+     *
+     * @param producto Producto que se consulta, actualiza o elimina.
+     * @param filtro Criterio opcional que limita los resultados.
+     *
+     * @return {@code true} si se cumple la condición descrita; {@code false} en caso contrario.
+     */
     private static boolean coincideStock(Producto producto, String filtro) {
         int unidades = stock(producto);
         return switch (filtro) {
@@ -109,6 +152,14 @@ public class AdminInventarioController {
         };
     }
 
+    /**
+     * Comprueba la operación de texto.
+     *
+     * @param producto Producto que se consulta, actualiza o elimina.
+     * @param termino Texto que se usa como criterio de b?squeda.
+     *
+     * @return {@code true} si se cumple la condición descrita; {@code false} en caso contrario.
+     */
     private static boolean coincideTexto(Producto producto, String termino) {
         if (termino.isEmpty()) {
             return true;
@@ -117,10 +168,24 @@ public class AdminInventarioController {
                 .anyMatch(valor -> valor != null && valor.toLowerCase(Locale.ROOT).contains(termino));
     }
 
+    /**
+     * Ejecuta la operación de la gestión del inventario solicitada.
+     *
+     * @param producto Producto que se consulta, actualiza o elimina.
+     *
+     * @return resultado de la operación de la gestión del inventario.
+     */
     private static int stock(Producto producto) {
         return producto.stockDisponible() == null ? 0 : Math.max(0, producto.stockDisponible());
     }
 
+    /**
+     * Ejecuta la operación de la gestión del inventario solicitada.
+     *
+     * @param producto Producto que se consulta, actualiza o elimina.
+     *
+     * @return resultado de la operación de la gestión del inventario.
+     */
     private static double precio(Producto producto) {
         return producto.precio() == null ? 0 : Math.max(0, producto.precio());
     }

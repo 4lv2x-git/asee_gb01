@@ -22,11 +22,24 @@ public class SesionApiController {
     private final Sesion sesion;
     private final Textos textos;
 
+    /**
+     * Crea una instancia de {@code SesionApiController} con los valores especificados.
+     *
+     * @param sesion sesión asociada al usuario.
+     * @param textos Servicio de normalizaci?n y presentaci?n de textos.
+     */
     public SesionApiController(Sesion sesion, Textos textos) {
         this.sesion = sesion;
         this.textos = textos;
     }
 
+    /**
+     * Indica si se cumple la condición de estado.
+     *
+     * @param request solicitud HTTP asociada a la operación.
+     *
+     * @return Respuesta HTTP con el estado de autenticaci?n y el perfil visible para esta sesi?n.
+     */
     @GetMapping("/api/sesion")
     public ResponseEntity<EstadoSesion> estado(HttpServletRequest request) {
         HttpSession sesionHttp = request.getSession(false);
@@ -49,7 +62,15 @@ public class SesionApiController {
                         usuario == null ? null : usuario.rol()));
     }
 
-    /** Datos publicos de la sesion que necesita la portada. */
+    /**
+     * Datos públicos de la sesión necesarios para mostrar el estado de autenticación.
+     *
+     * @param autenticado indica si existe una sesión autenticada
+     * @param id identificador del usuario autenticado
+     * @param nombre nombre del usuario autenticado
+     * @param iniciales iniciales del usuario para mostrar en la interfaz
+     * @param rol rol del usuario autenticado
+     */
     public record EstadoSesion(boolean autenticado, String id, String nombre, String iniciales, String rol) {
     }
 }

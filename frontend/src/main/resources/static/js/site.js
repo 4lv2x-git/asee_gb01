@@ -1,12 +1,25 @@
+/**
+ * Sincroniza la navegacion y el enlace de cuenta con la sesion del usuario.
+ */
+
+/** Inicializa la navegación según el estado de sesión. */
 (function () {
     "use strict";
 
+    /**
+     * Retira enlaces de navegacion que no deben mostrarse en la pagina actual.
+     */
     function removeInapplicableNavigation() {
-        document.querySelectorAll(".site-nav [data-auth-link], .site-nav a[href='/recintos.html']").forEach(function (link) {
+        document.querySelectorAll(".site-nav [data-auth-link], .site-nav a[href='/recintos.html']").forEach(/** Retira los enlaces que no aplican a esta página. */ function (link) {
             link.remove();
         });
     }
 
+    /**
+     * Actualiza el acceso de cuenta y los enlaces visibles segun el rol.
+     *
+     * @param {?Object} estado Estado autenticado devuelto por la API de sesion.
+     */
     function updateAccountLink(estado) {
         const enlace = document.querySelector("#accountLink, [data-account-link]");
         if (!enlace) return;
@@ -57,14 +70,14 @@
         if (recintosHome && (gestor || proveedor)) {
             recintosHome.hidden = false;
         }
-        document.querySelectorAll("[data-provider-only]").forEach(function (element) {
+        document.querySelectorAll("[data-provider-only]").forEach(/** Muestra los elementos exclusivos de proveedores según el rol. */ function (element) {
             element.hidden = !proveedor;
         });
-        document.querySelectorAll("[data-visitor-only]").forEach(function (element) {
+        document.querySelectorAll("[data-visitor-only]").forEach(/** Oculta los elementos exclusivos de visitantes al autenticar. */ function (element) {
             element.hidden = Boolean(estado && estado.autenticado);
         });
         if (gestor) {
-            document.querySelectorAll("[data-gestor-only]").forEach(function (element) {
+            document.querySelectorAll("[data-gestor-only]").forEach(/** Muestra los elementos exclusivos de gestión. */ function (element) {
                 element.hidden = false;
             });
         }
@@ -76,19 +89,19 @@
         credentials: "same-origin",
         cache: "no-store",
     })
-        .then(function (response) {
+        .then(/** Valida la respuesta y obtiene el cuerpo de sesión. */ function (response) {
             if (!response.ok) throw new Error("No se pudo consultar la sesión");
             return response.json();
         })
-        .then(function (estado) {
+        .then(/** Actualiza el enlace de cuenta con la sesión consultada. */ function (estado) {
             updateAccountLink(estado);
             return estado;
         })
-        .catch(function () {
+        .catch(/** Presenta el estado anónimo si falla la consulta de sesión. */ function () {
             updateAccountLink(null);
             return null;
         });
-    window.SubsonicSessionReady = sessionReady.then(function (estado) {
+    window.SubsonicSessionReady = sessionReady.then(/** Publica la sesión ya reflejada en la navegación. */ function (estado) {
         updateAccountLink(estado);
         return estado;
     });

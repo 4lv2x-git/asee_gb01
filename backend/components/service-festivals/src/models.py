@@ -1,8 +1,12 @@
+"""Modelos ORM de festivales, horarios de artistas y pases."""
+
 from sqlalchemy import Column, Integer, String, Float, DateTime, Text, ForeignKey, JSON
 from sqlalchemy.orm import relationship
 from .database import Base
 
 class EventoModel(Base):
+    """Festival con fechas, ubicación, estado y relaciones a pases y escaleta."""
+
     __tablename__ = "eventos"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
@@ -29,6 +33,8 @@ class EventoModel(Base):
 
 
 class SlotModel(Base):
+    """Actuación programada de un artista dentro de un festival."""
+
     __tablename__ = "slots"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
@@ -46,6 +52,8 @@ class SlotModel(Base):
 
 
 class PaseModel(Base):
+    """Tipo de entrada o pase con precio, disponibilidad y periodo de venta."""
+
     __tablename__ = "pases"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)

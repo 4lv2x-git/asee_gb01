@@ -1,3 +1,5 @@
+"""Pruebas de integración de la API de festivales y sus pases."""
+
 import gc
 import os
 from pathlib import Path
@@ -17,6 +19,14 @@ client = TestClient(app)
 
 
 def auth_headers(role):
+    """Genera cabeceras Bearer de prueba para el rol solicitado.
+
+    Args:
+        role: Rol que se codifica en el token JWT.
+
+    Returns:
+        Cabecera `Authorization` con un token firmado para las pruebas.
+    """
     token = jwt.encode(
         {
             "sub": f"test-{role}",
@@ -30,6 +40,7 @@ def auth_headers(role):
 
 
 def test_event_crud_and_pass_availability():
+    """Verifica creación, listado y consulta de disponibilidad de pases."""
     created = client.post(
         "/eventos",
         json={
@@ -79,6 +90,7 @@ def test_event_crud_and_pass_availability():
 
 
 def test_festival_management_requires_gestor_token():
+    """Confirma que las rutas de gestión rechazan visitantes y proveedores."""
     payload = {
         "nombre": "No autorizado",
         "fechaInicio": "2027-07-16T16:00:00",
@@ -93,6 +105,7 @@ def test_festival_management_requires_gestor_token():
 
 
 def teardown_module():
+    """Libera el motor SQLAlchemy y elimina la base de datos temporal."""
     engine.dispose()
     gc.collect()
     Path("test-festivals.db").unlink(missing_ok=True)

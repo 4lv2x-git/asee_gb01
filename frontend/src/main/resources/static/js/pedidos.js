@@ -20,6 +20,7 @@ const state = {
     filter: "todos"
 };
 
+/** Muestra el aviso de acceso requerido y reinicia las métricas de pedidos. */
 function showLoginPrompt() {
     document.querySelector("#statOrders").textContent = "—";
     document.querySelector("#statSpent").textContent = "—";
@@ -34,19 +35,24 @@ function showLoginPrompt() {
             </div>
         </div>
     `;
-    document.querySelectorAll("[data-open-login]").forEach(button => {
-        button.addEventListener("click", () => openModal("loginModal"));
+    document.querySelectorAll("[data-open-login]").forEach(/** Conecta los controles de acceso visibles. */ button => {
+        button.addEventListener("click", /** Abre el modal de inicio de sesión. */ () => openModal("loginModal"));
     });
 }
 
+/** Actualiza el número de pedidos, gasto acumulado y entradas. */
 function updateStats() {
-    const totalSpent = state.orders.reduce((sum, order) => sum + Number(order.importeTotal || 0), 0);
-    const totalEntries = state.orders.reduce((sum, order) => sum + (order.entradas?.length || 0), 0);
+    const totalSpent = state.orders.reduce(/** Acumula el importe de todos los pedidos. */ (sum, order) => sum + Number(order.importeTotal || 0), 0);
+    const totalEntries = state.orders.reduce(/** Cuenta las entradas asociadas a cada pedido. */ (sum, order) => sum + (order.entradas?.length || 0), 0);
     document.querySelector("#statOrders").textContent = state.orders.length;
     document.querySelector("#statSpent").textContent = `${formatPrice(totalSpent)} €`;
     document.querySelector("#statEntries").textContent = totalEntries;
 }
 
+/**
+ * Carga el historial de pedidos de la sesión activa.
+ * @returns {Promise<void>} Resolución tras actualizar el historial.
+ */
 async function loadOrders() {
     await Promise.resolve(window.SubsonicSessionReady);
     if (!isLoggedIn()) {
@@ -80,11 +86,16 @@ async function loadOrders() {
     }
 }
 
+/**
+ * Devuelve los pedidos que coinciden con el filtro seleccionado.
+ * @returns {Array<Object>} Pedidos filtrados.
+ */
 function filteredOrders() {
     if (state.filter === "todos") return state.orders;
-    return state.orders.filter(order => String(order.estado || "").toUpperCase() === state.filter);
+    return state.orders.filter(/** Conserva los pedidos del estado seleccionado. */ order => String(order.estado || "").toUpperCase() === state.filter);
 }
 
+/** Representa los pedidos filtrados y conecta sus acciones. */
 function renderOrders() {
     const grid = document.querySelector("#ordersGrid");
     const orders = filteredOrders();
@@ -105,7 +116,7 @@ function renderOrders() {
         return;
     }
 
-    grid.innerHTML = orders.map(order => {
+    grid.innerHTML = orders.map(/** Genera la tarjeta y las acciones del pedido. */ order => {
         const lines = order.lineas || [];
         const entries = order.entradas || [];
         const canCancel = String(order.estado || "").toUpperCase() === "COMPLETADO";
@@ -120,7 +131,7 @@ function renderOrders() {
                 </header>
 
                 <div class="order-card__lines">
-                    ${lines.slice(0, 4).map(line => `
+                    ${lines.slice(0, 4).map(/** Representa cada una de las primeras líneas del pedido. */ line => `
                         <div class="order-line">
                             <strong>${escapeHtml(line.nombreProducto || line.productoId)}</strong>
                             <span>${line.cantidad} × ${formatPrice(line.precioUnitario)} €</span>
@@ -143,14 +154,18 @@ function renderOrders() {
         `;
     }).join("");
 
-    document.querySelectorAll("[data-view-order]").forEach(button => {
-        button.addEventListener("click", () => openOrder(button.dataset.viewOrder));
+    document.querySelectorAll("[data-view-order]").forEach(/** Conecta los botones de detalle. */ button => {
+        button.addEventListener("click", /** Abre el pedido indicado. */ () => openOrder(button.dataset.viewOrder));
     });
-    document.querySelectorAll("[data-cancel-order]").forEach(button => {
-        button.addEventListener("click", () => cancelOrder(button.dataset.cancelOrder));
+    document.querySelectorAll("[data-cancel-order]").forEach(/** Conecta las acciones de cancelación de pedido. */ button => {
+        button.addEventListener("click", /** Solicita cancelar el pedido indicado. */ () => cancelOrder(button.dataset.cancelOrder));
     });
 }
 
+/**
+ * Recupera y muestra el detalle de un pedido.
+ * @param {string} orderId Identificador del pedido.
+ */
 async function openOrder(orderId) {
     try {
         const order = await api(`/api/gateway/orders/${encodeURIComponent(orderId)}`);
@@ -161,6 +176,10 @@ async function openOrder(orderId) {
     }
 }
 
+/**
+ * Representa las líneas y entradas de un pedido en el modal.
+ * @param {Object} order Pedido que se mostrará.
+ */
 function renderOrderDetail(order) {
     const lines = order.lineas || [];
     const entries = order.entradas || [];
@@ -182,7 +201,7 @@ function renderOrderDetail(order) {
         <section class="order-detail__section">
             <h3>Productos</h3>
             <div class="order-detail__lines">
-                ${lines.map(line => `
+                ${lines.map(/** Construye el detalle de cada línea del pedido. */ line => `
                     <div class="order-detail__line">
                         <div>
                             <strong>${escapeHtml(line.nombreProducto || line.productoId)}</strong>
@@ -200,11 +219,11 @@ function renderOrderDetail(order) {
                 <h3>Entradas y pases</h3>
                 <p class="order-detail__hint">Cada unidad de entrada o pase genera un título independiente. Puedes solicitar la cancelación de una entrada concreta.</p>
                 <div class="entry-list">
-                    ${entries.map(entry => `
+                    ${entries.map(/** Representa cada entrada y sus acciones disponibles. */ entry => `
                         <article class="entry-item">
                             <div>
                                 <strong>${escapeHtml(entry.id)}</strong>
-                                <span>${escapeHtml(lines.find(line => line.productoId === entry.productoId)?.nombreProducto || entry.productoId)}</span>
+                                <span>${escapeHtml(lines.find(/** Busca la línea de producto asociada a la entrada. */ line => line.productoId === entry.productoId)?.nombreProducto || entry.productoId)}</span>
                             </div>
                             <div class="entry-item__actions">
                                 <span class="status-badge ${statusClass(entry.estado)}">${escapeHtml(statusLabel(entry.estado))}</span>
@@ -228,13 +247,17 @@ function renderOrderDetail(order) {
 
     const cancelButton = document.querySelector("#orderDetail [data-cancel-order]");
     if (cancelButton) {
-        cancelButton.addEventListener("click", () => cancelOrder(order.id));
+        cancelButton.addEventListener("click", /** Solicita cancelar el pedido actual. */ () => cancelOrder(order.id));
     }
-    document.querySelectorAll("#orderDetail [data-cancel-entry]").forEach(button => {
-        button.addEventListener("click", () => cancelEntry(button.dataset.cancelEntry, button.dataset.order));
+    document.querySelectorAll("#orderDetail [data-cancel-entry]").forEach(/** Conecta las acciones de cancelación de entradas. */ button => {
+        button.addEventListener("click", /** Solicita cancelar la entrada indicada. */ () => cancelEntry(button.dataset.cancelEntry, button.dataset.order));
     });
 }
 
+/**
+ * Solicita la cancelación del pedido y actualiza la vista.
+ * @param {string} orderId Identificador del pedido.
+ */
 async function cancelOrder(orderId) {
     if (!window.confirm("¿Quieres solicitar la cancelación de este pedido?")) return;
     try {
@@ -247,6 +270,11 @@ async function cancelOrder(orderId) {
     }
 }
 
+/**
+ * Solicita la cancelación de una entrada concreta.
+ * @param {string} entryId Identificador de la entrada.
+ * @param {string} orderId Identificador del pedido asociado.
+ */
 async function cancelEntry(entryId, orderId) {
     if (!window.confirm("¿Quieres solicitar la cancelación de esta entrada?")) return;
     try {
@@ -259,19 +287,20 @@ async function cancelEntry(entryId, orderId) {
     }
 }
 
+/** Registra los filtros, botones y comportamientos compartidos de pedidos. */
 function initEvents() {
-    document.querySelector("#orderFilters").addEventListener("click", event => {
+    document.querySelector("#orderFilters").addEventListener("click", /** Actualiza el filtro al seleccionar un estado. */ event => {
         const button = event.target.closest("[data-order-filter]");
         if (!button) return;
         state.filter = button.dataset.orderFilter;
-        document.querySelectorAll("#orderFilters [data-order-filter]").forEach(candidate => {
+        document.querySelectorAll("#orderFilters [data-order-filter]").forEach(/** Actualiza el estado visual de los filtros. */ candidate => {
             candidate.classList.toggle("active", candidate === button);
         });
         renderOrders();
     });
 
-    document.querySelector("#refreshOrders").addEventListener("click", loadOrders);
-    document.querySelector("#cartButton").addEventListener("click", () => {
+    document.querySelector("#refreshOrders").addEventListener("click", /** Vuelve a cargar los pedidos. */ loadOrders);
+    document.querySelector("#cartButton").addEventListener("click", /** Navega a la tienda desde el acceso al carrito. */ () => {
         window.location.href = "/tienda.html";
     });
 
