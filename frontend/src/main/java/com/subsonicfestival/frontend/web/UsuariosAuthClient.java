@@ -73,6 +73,7 @@ public class UsuariosAuthClient {
             String correo,
             String password,
             String rol,
+            String empresa,
             String tipoServicio,
             String descripcionServicio) {
         Map<String, Object> cuerpo = new HashMap<>();
@@ -80,6 +81,7 @@ public class UsuariosAuthClient {
         cuerpo.put("correo", correo);
         cuerpo.put("password", password);
         cuerpo.put("rol", rol);
+        cuerpo.put("empresa", empresa);
         cuerpo.put("tipoServicio", tipoServicio);
         cuerpo.put("descripcionServicio", descripcionServicio);
         return ejecutar(() -> restClient.post()
@@ -272,6 +274,7 @@ public class UsuariosAuthClient {
             case "password", "nuevaPassword" -> "La contraseña debe tener al menos 8 caracteres.";
             case "codigo" -> "El código no es válido o ha caducado.";
             case "nombre" -> "El nombre es obligatorio.";
+            case "empresa" -> "Indica el nombre de tu empresa.";
             case "tipoServicio" -> "Indica el tipo de servicio.";
             default -> "Revisa los datos del formulario.";
         };
@@ -285,6 +288,9 @@ public class UsuariosAuthClient {
         Map<String, Object> cuerpo = new HashMap<>();
         cuerpo.put("nombre", datos.nombre());
         cuerpo.put("direccion", datos.direccion());
+        if (datos.empresa() != null) {
+            cuerpo.put("empresa", datos.empresa());
+        }
         cuerpo.put("tipoServicio", datos.tipoServicio());
         cuerpo.put("descripcionServicio", datos.descripcionServicio());
         return cuerpo;
@@ -302,7 +308,12 @@ public class UsuariosAuthClient {
     public record DatosPerfil(
             String nombre,
             String direccion,
+            String empresa,
             String tipoServicio,
             String descripcionServicio) {
+
+        public DatosPerfil(String nombre, String direccion, String tipoServicio, String descripcionServicio) {
+            this(nombre, direccion, null, tipoServicio, descripcionServicio);
+        }
     }
 }

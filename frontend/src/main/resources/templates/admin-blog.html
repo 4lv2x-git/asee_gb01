@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/comun :: head('Blog · Panel de gestión · Subsonic Festival 2027', 'Publicación de artículos y noticias del festival.')}"></head>
+<body>
+<a class="skip-link" href="#admin-main">Saltar al contenido</a>
+
+<header th:replace="~{fragments/comun :: cabeceraCuenta('admin')}"></header>
+
+<main class="app-main" id="admin-main">
+    <div class="container">
+        <div th:replace="~{fragments/comun :: alertas}"></div>
+
+        <header class="page-head">
+            <div>
+                <p class="eyebrow"><span class="eyebrow__dot"></span> Panel de gestión</p>
+                <h1>Publicaciones del blog</h1>
+                <p>El gestor puede publicar novedades del festival y retirar artículos del catálogo.</p>
+            </div>
+        </header>
+
+        <div class="admin-layout">
+            <aside th:replace="~{fragments/comun :: adminModulos('blog', null, null, null, null)}"></aside>
+
+            <section class="panel admin-users" aria-labelledby="publish-title">
+                <header class="panel-head">
+                    <h2 id="publish-title">Publicar artículo</h2>
+                    <p>El autor se asigna automáticamente a tu cuenta de gestor.</p>
+                </header>
+
+                <form th:action="@{/admin/blog}" th:object="${blogForm}" method="post" class="account-form">
+                    <div class="field">
+                        <label for="article-title">Título</label>
+                        <input id="article-title" type="text" th:field="*{titulo}" maxlength="160" required>
+                        <p class="field__error" th:if="${#fields.hasErrors('titulo')}" th:errors="*{titulo}"></p>
+                    </div>
+                    <div class="field">
+                        <label for="article-summary">Resumen</label>
+                        <textarea id="article-summary" th:field="*{resumen}" rows="3" maxlength="500" required></textarea>
+                        <p class="field__error" th:if="${#fields.hasErrors('resumen')}" th:errors="*{resumen}"></p>
+                    </div>
+                    <div class="field">
+                        <label for="article-image">URL de imagen (opcional)</label>
+                        <input id="article-image" type="url" th:field="*{imagen}" maxlength="1000"
+                               placeholder="https://...">
+                        <p class="field__error" th:if="${#fields.hasErrors('imagen')}" th:errors="*{imagen}"></p>
+                    </div>
+                    <div class="field">
+                        <label for="article-content">Contenido</label>
+                        <textarea id="article-content" th:field="*{contenido}" rows="12" required></textarea>
+                        <p class="field__error" th:if="${#fields.hasErrors('contenido')}" th:errors="*{contenido}"></p>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn--primary" type="submit">Publicar artículo</button>
+                    </div>
+                </form>
+
+                <header class="panel-head">
+                    <h2>Artículos publicados</h2>
+                </header>
+                <div class="table-wrap" th:if="${!#lists.isEmpty(articulos)}">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Artículo</th>
+                                <th scope="col">Autor</th>
+                                <th scope="col">Fecha</th>
+                                <th scope="col"><span class="sr-only">Acciones</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="articulo : ${articulos}">
+                                <td>
+                                    <strong th:text="${articulo.titulo}">Artículo</strong>
+                                    <p class="muted" th:text="${#strings.abbreviate(articulo.resumen, 100)}">Resumen</p>
+                                </td>
+                                <td th:text="${articulo.autor}">Gestor</td>
+                                <td th:text="${@textos.fechaCorta(articulo.fechaPublicacion)}">Fecha</td>
+                                <td>
+                                    <div class="row-actions">
+                                        <a class="btn btn--table" th:href="@{/blog/{id}(id=${articulo.id})}">Ver</a>
+                                        <form th:action="@{/admin/blog/{id}/eliminar(id=${articulo.id})}" method="post"
+                                              onsubmit="return confirm('¿Eliminar este artículo?');">
+                                            <button class="btn btn--table btn--danger" type="submit">Eliminar</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="empty-state" th:if="${#lists.isEmpty(articulos)}">
+                    <strong th:if="${error != null}">No se han podido cargar los artículos.</strong>
+                    <strong th:unless="${error != null}">Aún no hay artículos publicados.</strong>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/comun :: pie}"></footer>
+</body>
+</html>

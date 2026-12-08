@@ -1,9 +1,12 @@
 import gc
 import os
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 
 os.environ["DATABASE_URL"] = "sqlite:///./test-festivals.db"
+os.environ["JWT_SECRET"] = "test-secret-key-with-at-least-32-bytes"
 
+import jwt
 from fastapi.testclient import TestClient
 
 from src.main import app
@@ -11,6 +14,19 @@ from src.database import engine
 
 
 client = TestClient(app)
+
+
+def auth_headers(role):
+    token = jwt.encode(
+        {
+            "sub": f"test-{role}",
+            "rol": role,
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        os.environ["JWT_SECRET"],
+        algorithm="HS256",
+    )
+    return {"Authorization": f"Bearer {token}"}
 
 
 def test_event_crud_and_pass_availability():
@@ -31,6 +47,7 @@ def test_event_crud_and_pass_availability():
             "estado": "publicado",
             "aforo": 1000,
         },
+        headers=auth_headers("gestor"),
     )
     assert created.status_code == 201
     event = created.json()
@@ -49,6 +66,7 @@ def test_event_crud_and_pass_availability():
             "estado": "disponible",
             "serviciosIncluidos": ["Escenarios", "Food & craft"],
         },
+        headers=auth_headers("admin"),
     )
     assert pase.status_code == 201
 
@@ -58,6 +76,20 @@ def test_event_crud_and_pass_availability():
     )
     assert disponibilidad.status_code == 200
     assert disponibilidad.json()["disponible"] is True
+
+
+def test_festival_management_requires_gestor_token():
+    payload = {
+        "nombre": "No autorizado",
+        "fechaInicio": "2027-07-16T16:00:00",
+        "fechaFin": "2027-07-18T23:30:00",
+        "estado": "borrador",
+    }
+
+    assert client.post("/eventos", json=payload).status_code == 401
+    assert client.post(
+        "/eventos", json=payload, headers=auth_headers("proveedor")
+    ).status_code == 403
 
 
 def teardown_module():

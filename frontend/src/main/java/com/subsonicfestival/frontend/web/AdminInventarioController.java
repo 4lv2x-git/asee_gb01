@@ -1,6 +1,7 @@
 package com.subsonicfestival.frontend.web;
 
 import com.subsonicfestival.frontend.web.InventarioClient.Producto;
+import jakarta.servlet.http.HttpSession;
 import java.text.Collator;
 import java.util.Comparator;
 import java.util.List;
@@ -10,7 +11,10 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * Panel de administracion para consultar el catalogo y el stock del gestor de
@@ -24,9 +28,11 @@ public class AdminInventarioController {
     private static final Collator COLADOR_ES = Collator.getInstance(Locale.forLanguageTag("es"));
 
     private final InventarioClient client;
+    private final Sesion sesion;
 
-    public AdminInventarioController(InventarioClient client) {
+    public AdminInventarioController(InventarioClient client, Sesion sesion) {
         this.client = client;
+        this.sesion = sesion;
     }
 
     @GetMapping("/admin/inventario")
@@ -65,6 +71,20 @@ public class AdminInventarioController {
                 .filter(producto -> stock(producto) <= 0)
                 .count());
         return "admin-inventario";
+    }
+
+    @PostMapping("/admin/inventario/{id}/eliminar")
+    public String eliminar(
+            @PathVariable String id,
+            HttpSession sesionHttp,
+            RedirectAttributes redireccion) {
+        try {
+            client.eliminarProducto(sesion.token(sesionHttp), id);
+            redireccion.addFlashAttribute("exito", "El producto se ha retirado del inventario.");
+        } catch (ServicioExternoException exception) {
+            redireccion.addFlashAttribute("error", exception.getMessage());
+        }
+        return "redirect:/admin/inventario";
     }
 
     private static List<Producto> filtrar(

@@ -35,7 +35,7 @@ public class SesionApiController {
         if (!sesion.activa(sesionHttp)) {
             return ResponseEntity.ok()
                     .cacheControl(sinCache)
-                    .body(new EstadoSesion(false, null, null));
+                    .body(new EstadoSesion(false, null, null, null, null));
         }
 
         Usuario usuario = sesion.usuario(sesionHttp);
@@ -43,11 +43,13 @@ public class SesionApiController {
                 .cacheControl(sinCache)
                 .body(new EstadoSesion(
                         true,
+                        usuario == null ? null : usuario.id(),
                         usuario == null ? null : usuario.nombre(),
-                        usuario == null ? null : textos.iniciales(usuario.nombre())));
+                        usuario == null ? null : textos.iniciales(usuario.nombre()),
+                        usuario == null ? null : usuario.rol()));
     }
 
     /** Datos publicos de la sesion que necesita la portada. */
-    public record EstadoSesion(boolean autenticado, String nombre, String iniciales) {
+    public record EstadoSesion(boolean autenticado, String id, String nombre, String iniciales, String rol) {
     }
 }

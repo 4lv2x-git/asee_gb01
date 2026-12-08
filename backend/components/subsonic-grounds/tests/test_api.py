@@ -14,18 +14,30 @@ client = TestClient(app)
 
 
 def test_ground_create_list_detail_update_delete():
+    payload = {
+        "evento_id": "1",
+        "tipo": "Comida",
+        "dimensiones": "4 x 3 m",
+        "ubicacion": "Zona norte",
+        "servicios_incluidos": ["Electricidad", "Agua"],
+        "precio": 450,
+        "estado": "disponible",
+    }
+
+    unauthenticated = client.post("/api/grounds", json=payload)
+    assert unauthenticated.status_code == 401
+
+    provider_cannot_publish = client.post(
+        "/api/grounds",
+        json=payload,
+        headers={"X-User-Role": "proveedor"},
+    )
+    assert provider_cannot_publish.status_code == 403
+
     created = client.post(
         "/api/grounds",
-        json={
-            "evento_id": "1",
-            "tipo": "Comida",
-            "dimensiones": "4 x 3 m",
-            "ubicacion": "Zona norte",
-            "servicios_incluidos": ["Electricidad", "Agua"],
-            "precio": 450,
-            "estado": "disponible",
-        },
-        headers={"X-User-Role": "admin"},
+        json=payload,
+        headers={"X-User-Role": "gestor"},
     )
     assert created.status_code == 201
     ground = created.json()
@@ -46,9 +58,15 @@ def test_ground_create_list_detail_update_delete():
     assert rented.status_code == 200
     assert rented.json()["estado"] == "reservado"
 
+    provider_cannot_delete = client.delete(
+        f"/api/grounds/{ground['id']}",
+        headers={"X-User-Role": "proveedor"},
+    )
+    assert provider_cannot_delete.status_code == 403
+
     deleted = client.delete(
         f"/api/grounds/{ground['id']}",
-        headers={"X-User-Role": "admin"},
+        headers={"X-User-Role": "gestor"},
     )
     assert deleted.status_code == 204
 

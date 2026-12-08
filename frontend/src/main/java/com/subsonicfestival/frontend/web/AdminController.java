@@ -28,9 +28,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 public class AdminController {
 
-    private static final Set<String> ROLES = Set.of("cliente", "proveedor", "admin");
+    private static final Set<String> ROLES = Set.of("cliente", "proveedor", "admin", "gestor");
     private static final Set<String> ESTADOS = Set.of("activo", "suspendido");
-    private static final List<String> ORDEN_ROLES = List.of("admin", "proveedor", "cliente", "visitante");
+    private static final List<String> ORDEN_ROLES = List.of("gestor", "admin", "proveedor", "cliente", "visitante");
     private static final Collator COLADOR_ES = Collator.getInstance(Locale.forLanguageTag("es"));
 
     private final UsuariosAuthClient client;

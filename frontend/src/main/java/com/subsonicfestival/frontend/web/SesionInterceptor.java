@@ -37,6 +37,14 @@ public class SesionInterceptor implements HandlerInterceptor {
             }
         }
 
+        if (ruta.startsWith("/proveedor")) {
+            Usuario usuario = sesion.usuario(sesionHttp);
+            if (usuario == null || !usuario.esProveedor()) {
+                response.sendRedirect(request.getContextPath() + "/perfil?denegado=1");
+                return false;
+            }
+        }
+
         return true;
     }
 }

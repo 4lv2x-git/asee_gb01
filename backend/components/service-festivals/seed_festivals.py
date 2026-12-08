@@ -1,16 +1,52 @@
+import base64
+import hashlib
+import hmac
 import json
+import os
+import time
 import urllib.request
 
-BASE_URL = "http://localhost:8000"
+BASE_URL = os.getenv("FESTIVALS_API_URL", "http://localhost:8001").rstrip("/")
+JWT_SECRET = os.getenv("JWT_SECRET", "dev-only-cambia-esto")
 
 
-def request(method, path, payload=None):
+def create_manager_token():
+    issued_at = int(time.time())
+    header = {"alg": "HS256", "typ": "JWT"}
+    payload = {
+        "sub": "seed-manager",
+        "rol": "admin",
+        "iat": issued_at,
+        "exp": issued_at + 300,
+    }
+
+    def encode(part):
+        data = json.dumps(part, separators=(",", ":")).encode("utf-8")
+        return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+    signing_input = f"{encode(header)}.{encode(payload)}"
+    signature = hmac.new(
+        JWT_SECRET.encode("utf-8"),
+        signing_input.encode("ascii"),
+        hashlib.sha256,
+    ).digest()
+    encoded_signature = base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+    return f"{signing_input}.{encoded_signature}"
+
+
+MANAGER_TOKEN = create_manager_token()
+
+
+def request(method, path, payload=None, authenticated=False):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if authenticated:
+        headers["Authorization"] = f"Bearer {MANAGER_TOKEN}"
     req = urllib.request.Request(
         BASE_URL + path,
         data=data,
         method=method,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
     )
     with urllib.request.urlopen(req) as response:
         if response.status == 204:
@@ -112,10 +148,10 @@ ARTISTS = [
 existing = request("GET", "/eventos?limit=100")
 if existing["paginacion"]["total"] == 0:
     for index, festival in enumerate(FESTIVALS):
-        created = request("POST", "/eventos", festival)
+        created = request("POST", "/eventos", festival, authenticated=True)
         event_id = created["id"]
         for pase in PASSES:
-            request("POST", f"/eventos/{event_id}/pases", pase)
+            request("POST", f"/eventos/{event_id}/pases", pase, authenticated=True)
         for artist_index, (artist_id, artist_name, image_url) in enumerate(ARTISTS):
             if artist_index % 3 == index or artist_index < 2:
                 request(
@@ -131,6 +167,7 @@ if existing["paginacion"]["total"] == 0:
                         "escenario": "Escenario Principal" if artist_index % 2 == 0 else "Escenario Subsonic",
                         "orden": artist_index,
                     },
+                    authenticated=True,
                 )
     print("Festivales, pases y escaletas insertados.")
 else:
@@ -157,6 +194,7 @@ for festival in request("GET", "/eventos?limit=100")["data"]:
                 "serviciosIncluidos": pase.get("serviciosIncluidos", []),
                 "estado": "disponible",
             },
+            authenticated=True,
         )
 
     if not any((pase.get("tipo") or "").lower() == "camping" for pase in pases):
@@ -174,4 +212,5 @@ for festival in request("GET", "/eventos?limit=100")["data"]:
                 "serviciosIncluidos": ["Parcela", "Duchas", "Zona de sombra"],
                 "estado": "disponible",
             },
+            authenticated=True,
         )

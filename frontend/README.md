@@ -117,7 +117,7 @@ docker compose up --build
 La API de usuarios queda disponible en `http://localhost:8000`. El arranque crea
 de forma idempotente un administrador inicial con los valores `ADMIN_EMAIL` y
 `ADMIN_PASSWORD` de `.env.example`, que es el archivo que lee `docker-compose.yml`
-(por defecto `admin@subsonicfestival.com` / `cambia-esto-en-produccion`). Edita
+(por defecto `admin@subsonicfestival.com` / `admin`). Edita
 ese archivo antes de arrancar si quieres cambiar las credenciales.
 
 > `ADMIN_EMAIL` debe usar un dominio de correo válido. El validador del

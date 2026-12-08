@@ -34,7 +34,7 @@ public class Textos {
         return switch (rol) {
             case "cliente" -> "Cliente";
             case "proveedor" -> "Proveedor";
-            case "admin" -> "Administrador";
+            case "admin", "gestor" -> "Gestor";
             default -> "Visitante";
         };
     }

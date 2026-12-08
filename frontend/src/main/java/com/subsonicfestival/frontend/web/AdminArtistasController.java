@@ -2,9 +2,13 @@ package com.subsonicfestival.frontend.web;
 
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient;
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.ArtistDetail;
+import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.ArtistRegistration;
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.ArtistSummary;
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.SocialLinks;
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiException;
+import com.subsonicfestival.frontend.web.form.AdminArtistaForm;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,15 +17,18 @@ import java.util.Locale;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * Panel de administracion de artistas, alimentado por el servicio Artists & Blog.
  *
- * <p>Es de solo lectura: el alta, la edicion y la baja de fichas se hacen en el
- * microservicio. Si este no responde, la pagina se muestra con un aviso en vez
- * de caer con un error 500.</p>
+ * <p>La consulta y retirada de fichas se realiza a traves del microservicio.</p>
  */
 @Controller
 public class AdminArtistasController {
@@ -31,13 +38,47 @@ public class AdminArtistasController {
     private static final Collator COLADOR_ES = Collator.getInstance(Locale.forLanguageTag("es"));
 
     private final ArtistsBlogApiClient client;
+    private final Sesion sesion;
 
-    public AdminArtistasController(ArtistsBlogApiClient client) {
+    public AdminArtistasController(ArtistsBlogApiClient client, Sesion sesion) {
         this.client = client;
+        this.sesion = sesion;
     }
 
     @GetMapping("/admin/artistas")
     public String panel(@RequestParam(required = false, defaultValue = "") String q, Model model) {
+        prepararPanel(q, model, new AdminArtistaForm());
+        return "admin-artistas";
+    }
+
+    @PostMapping("/admin/artistas")
+    public String crear(
+            @Valid @ModelAttribute("artistaForm") AdminArtistaForm form,
+            BindingResult resultado,
+            HttpServletRequest request,
+            Model model,
+            RedirectAttributes redireccion) {
+        if (resultado.hasErrors()) {
+            prepararPanel("", model, form);
+            return "admin-artistas";
+        }
+        try {
+            client.createArtist(
+                    sesion.token(request.getSession(false)),
+                    new ArtistRegistration(
+                            form.getNombre().trim(),
+                            form.getBiografia().trim(),
+                            limpiar(form.getImagen()),
+                            new SocialLinks(null, null, null),
+                            List.of()));
+            redireccion.addFlashAttribute("exito", "Artista creado correctamente.");
+        } catch (ArtistsBlogApiException ex) {
+            redireccion.addFlashAttribute("error", "No se pudo crear el artista.");
+        }
+        return "redirect:/admin/artistas";
+    }
+
+    private void prepararPanel(String q, Model model, AdminArtistaForm form) {
         List<Ficha> fichas = List.of();
         try {
             fichas = cargarFichas();
@@ -59,7 +100,21 @@ public class AdminArtistasController {
         model.addAttribute("conBiografia", fichas.stream().filter(ficha -> !ficha.biografia().isEmpty()).count());
         model.addAttribute("conEventos", fichas.stream().filter(ficha -> ficha.eventosVinculados() > 0).count());
         model.addAttribute("conCanciones", fichas.stream().filter(ficha -> ficha.canciones() > 0).count());
-        return "admin-artistas";
+        model.addAttribute("artistaForm", form);
+    }
+
+    @PostMapping("/admin/artistas/{id}/eliminar")
+    public String eliminar(
+            @PathVariable String id,
+            HttpServletRequest request,
+            RedirectAttributes redireccion) {
+        try {
+            client.deleteArtist(sesion.token(request.getSession(false)), id);
+            redireccion.addFlashAttribute("exito", "Artista eliminado correctamente.");
+        } catch (ArtistsBlogApiException ex) {
+            redireccion.addFlashAttribute("error", "No se pudo eliminar el artista.");
+        }
+        return "redirect:/admin/artistas";
     }
 
     private List<Ficha> cargarFichas() {
@@ -125,6 +180,10 @@ public class AdminArtistasController {
 
     private static String valor(String texto) {
         return texto == null ? "" : texto;
+    }
+
+    private static String limpiar(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
     }
 
     public record Ficha(

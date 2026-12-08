@@ -9,6 +9,18 @@
     "use strict";
 
     const botones = document.querySelectorAll("[data-password-toggle]");
+    const companyInput = document.querySelector("#register-company");
+
+    function updateProviderCompanyRequirement() {
+        if (!companyInput) return;
+        const selectedRole = document.querySelector('input[name="rol"]:checked');
+        companyInput.required = selectedRole?.value === "proveedor";
+    }
+
+    document.querySelectorAll('input[name="rol"]').forEach(function (radio) {
+        radio.addEventListener("change", updateProviderCompanyRequirement);
+    });
+    updateProviderCompanyRequirement();
 
     botones.forEach(function (boton) {
         const input = document.getElementById(boton.getAttribute("aria-controls"));

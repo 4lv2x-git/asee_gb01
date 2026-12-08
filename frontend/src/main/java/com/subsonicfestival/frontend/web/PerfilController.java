@@ -81,6 +81,9 @@ public class PerfilController {
         }
 
         boolean proveedor = usuario.esProveedor();
+        if (proveedor && textoVacio(form.getEmpresa())) {
+            resultado.rejectValue("empresa", "obligatorio", "Indica el nombre de tu empresa.");
+        }
         if (proveedor && textoVacio(form.getTipoServicio())) {
             resultado.rejectValue("tipoServicio", "obligatorio", "Indica el tipo de servicio que ofreces.");
         }
@@ -95,6 +98,7 @@ public class PerfilController {
                     new DatosPerfil(
                             form.getNombre().trim(),
                             limpiar(form.getDireccion()),
+                            proveedor ? limpiar(form.getEmpresa()) : null,
                             proveedor ? limpiar(form.getTipoServicio()) : null,
                             proveedor ? limpiar(form.getDescripcionServicio()) : null));
             sesion.actualizarUsuario(sesionHttp, actualizado);

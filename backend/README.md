@@ -103,7 +103,7 @@ Abre `http://localhost:8080`.
 Las credenciales del administrador semilla definidas en el compose son:
 
 ```text
-admin@subsonicfestival.com / cambia-esto-en-produccion
+admin@subsonicfestival.com / admin
 ```
 
 Cambia `ADMIN_PASSWORD`, `JWT_SECRET` e `INTERNAL_API_KEY` en `docker-compose.yml` antes de cualquier uso que no sea local.

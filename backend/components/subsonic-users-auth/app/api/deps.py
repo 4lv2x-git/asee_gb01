@@ -54,7 +54,7 @@ def require_roles(*roles: Rol) -> Callable:
     return dependency
 
 
-require_admin = require_roles(Rol.ADMIN)
+require_admin = require_roles(Rol.ADMIN, Rol.GESTOR)
 require_proveedor = require_roles(Rol.PROVEEDOR)
 
 

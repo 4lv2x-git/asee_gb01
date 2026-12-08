@@ -9,8 +9,14 @@ import java.util.List;
 public interface InventarioService {
 
     ProductoDTO crearProducto(ProductoCreacionDTO dto);
+    ProductoDTO crearProducto(ProductoCreacionDTO dto, String propietarioId);
+    ProductoDTO crearProducto(ProductoCreacionDTO dto, String propietarioId, String empresaProveedor);
 
     List<ProductoDTO> listarProductos(String tipo, Boolean disponible);
+
+    List<ProductoDTO> listarProductosPropios(String propietarioId);
+
+    boolean perteneceA(String id, String propietarioId);
 
     ProductoDTO obtenerProductoPorId(String id);
 

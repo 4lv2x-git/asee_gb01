@@ -26,6 +26,7 @@ class UserRepository:
         estado: Estado = Estado.ACTIVO,
         email_verificado: bool = False,
         direccion: str | None = None,
+        empresa: str | None = None,
         tipo_servicio: str | None = None,
         descripcion_servicio: str | None = None,
     ) -> User:
@@ -38,6 +39,7 @@ class UserRepository:
             estado=estado,
             email_verificado=email_verificado,
             direccion=direccion,
+            empresa=empresa,
             tipo_servicio=tipo_servicio,
             descripcion_servicio=descripcion_servicio,
         )

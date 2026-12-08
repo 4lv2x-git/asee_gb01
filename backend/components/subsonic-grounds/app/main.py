@@ -27,7 +27,12 @@ app.add_middleware(
 
 # DEPENDENCIA DE SEGURIDAD Y ROLES
 def verificar_roles(roles_permitidos: List[str]):
-    def validador(x_user_role: str = Header(default="admin", alias="X-User-Role")):
+    def validador(x_user_role: Optional[str] = Header(default=None, alias="X-User-Role")):
+        if x_user_role is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Se requiere una sesión autenticada",
+            )
         if x_user_role.lower() not in roles_permitidos:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -69,7 +74,7 @@ def obtener_espacio(
     status_code=status.HTTP_201_CREATED,
     tags=["Recintos y Espacios"],
     summary="Registrar un nuevo espacio o recinto",
-    dependencies=[Depends(verificar_roles(["admin", "proveedor"]))]
+    dependencies=[Depends(verificar_roles(["admin", "gestor"]))]
 )
 def registrar_espacio(datos: schemas.EspacioInput, db: Session = Depends(get_db)):
     return crud.crear_espacio(db, datos)
@@ -79,7 +84,7 @@ def registrar_espacio(datos: schemas.EspacioInput, db: Session = Depends(get_db)
     response_model=schemas.Espacio,
     tags=["Recintos y Espacios"],
     summary="Modificar los detalles de un espacio",
-    dependencies=[Depends(verificar_roles(["admin", "proveedor"]))]
+    dependencies=[Depends(verificar_roles(["admin", "gestor"]))]
 )
 def modificar_espacio(
     ground_id: str = Path(..., description="Identificador único del espacio."),
@@ -93,7 +98,7 @@ def modificar_espacio(
     status_code=status.HTTP_204_NO_CONTENT,
     tags=["Recintos y Espacios"],
     summary="Eliminar un espacio",
-    dependencies=[Depends(verificar_roles(["admin", "proveedor"]))]
+    dependencies=[Depends(verificar_roles(["admin", "gestor"]))]
 )
 def eliminar_espacio(
     ground_id: str = Path(..., description="Identificador único del espacio."),

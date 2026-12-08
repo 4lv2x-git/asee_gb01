@@ -33,6 +33,9 @@ public class ProductoDTO {
     @Schema(description = "Unidades disponibles para la venta", example = "100")
     private Integer stockDisponible;
 
+    @Schema(description = "Nombre público de la empresa proveedora")
+    private String empresaProveedor;
+
     public ProductoDTO() {
     }
 
@@ -97,6 +100,14 @@ public class ProductoDTO {
         this.stockDisponible = stockDisponible;
     }
 
+    public String getEmpresaProveedor() {
+        return empresaProveedor;
+    }
+
+    public void setEmpresaProveedor(String empresaProveedor) {
+        this.empresaProveedor = empresaProveedor;
+    }
+
     public static class ProductoDTOBuilder {
         private String id;
         private String nombre;
@@ -104,6 +115,7 @@ public class ProductoDTO {
         private Double precio;
         private String tipo;
         private Integer stockDisponible;
+        private String empresaProveedor;
 
         public ProductoDTOBuilder id(String id) {
             this.id = id;
@@ -135,8 +147,15 @@ public class ProductoDTO {
             return this;
         }
 
+        public ProductoDTOBuilder empresaProveedor(String empresaProveedor) {
+            this.empresaProveedor = empresaProveedor;
+            return this;
+        }
+
         public ProductoDTO build() {
-            return new ProductoDTO(id, nombre, descripcion, precio, tipo, stockDisponible);
+            ProductoDTO dto = new ProductoDTO(id, nombre, descripcion, precio, tipo, stockDisponible);
+            dto.setEmpresaProveedor(empresaProveedor);
+            return dto;
         }
     }
 }

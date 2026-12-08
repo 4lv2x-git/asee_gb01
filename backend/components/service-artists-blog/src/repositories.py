@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from bson import ObjectId
 from pymongo import ReturnDocument
 from pymongo.collection import Collection
 
-from src.schemas import ArtistRegistration
+from src.schemas import ArticleRegistration, ArtistRegistration
 
 
 def _with_public_id(document: dict[str, Any]) -> dict[str, Any]:
@@ -103,3 +104,13 @@ class ArticleRepository:
     def get(self, article_id: str) -> dict[str, Any] | None:
         document = self._collection.find_one(_id_filter(article_id))
         return _with_public_id(document) if document else None
+
+    def create(self, article: ArticleRegistration) -> dict[str, Any]:
+        document = article.model_dump(by_alias=True, exclude_none=True)
+        document["fechaPublicacion"] = datetime.now(timezone.utc)
+        result = self._collection.insert_one(document)
+        document["id"] = str(result.inserted_id)
+        return document
+
+    def delete(self, article_id: str) -> bool:
+        return self._collection.delete_one(_id_filter(article_id)).deleted_count > 0

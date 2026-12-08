@@ -50,6 +50,10 @@
                         <dt>Estado</dt>
                         <dd th:text="${@textos.estado(usuario.estado)}">Activo</dd>
                     </div>
+                    <div th:if="${usuario.esProveedor()}">
+                        <dt>Empresa</dt>
+                        <dd th:text="${usuario.empresa != null and !usuario.empresa.isBlank() ? usuario.empresa : 'Sin indicar'}">Sin indicar</dd>
+                    </div>
                     <div>
                         <dt>Correo</dt>
                         <dd th:text="${usuario.emailVerificado ? 'Verificado' : 'Pendiente'}">Pendiente</dd>
@@ -112,10 +116,29 @@
                         <div th:if="${usuario.esProveedor()}">
                             <div class="form-grid">
                                 <div class="field form-grid__full">
+                                    <label for="profile-company">Nombre de la empresa</label>
+                                    <input id="profile-company" type="text" th:field="*{empresa}"
+                                           maxlength="200" autocomplete="organization" required>
+                                    <p class="field__hint">Este nombre aparecerá asociado a tus productos en la tienda.</p>
+                                    <p class="field__error" th:if="${#fields.hasErrors('empresa')}" th:errors="*{empresa}">Indica el nombre de tu empresa.</p>
+                                </div>
+                            </div>
+                            <div class="form-grid">
+                                <div class="field form-grid__full">
                                     <label for="profile-service">Tipo de servicio</label>
-                                    <input id="profile-service" type="text" th:field="*{tipoServicio}"
-                                           th:errorclass="is-invalid" th:required="${usuario.esProveedor()}"
-                                           placeholder="Ej. comida, sonido, merchandising">
+                                    <select id="profile-service" th:field="*{tipoServicio}"
+                                            th:errorclass="is-invalid" th:required="${usuario.esProveedor()}">
+                                        <option value="">Selecciona un tipo de servicio</option>
+                                        <option th:if="${usuario.tipoServicio != null and !#lists.contains({'comida', 'bebida', 'merchandising', 'sonido', 'iluminación', 'otro'}, usuario.tipoServicio)}"
+                                                th:value="${usuario.tipoServicio}"
+                                                th:text="${usuario.tipoServicio}">Servicio anterior</option>
+                                        <option value="comida">Comida</option>
+                                        <option value="bebida">Bebida</option>
+                                        <option value="merchandising">Merchandising</option>
+                                        <option value="sonido">Sonido</option>
+                                        <option value="iluminación">Iluminación</option>
+                                        <option value="otro">Otro</option>
+                                    </select>
                                     <p class="field__error" th:if="${#fields.hasErrors('tipoServicio')}" th:errors="*{tipoServicio}">Indica el tipo de servicio.</p>
                                 </div>
 

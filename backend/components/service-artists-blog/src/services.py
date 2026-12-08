@@ -1,6 +1,7 @@
 from src.repositories import ArtistRepository, ArticleRepository
 from src.schemas import (
     ArticleDetail,
+    ArticleRegistration,
     ArticleSummary,
     ArtistDetail,
     ArtistRegistration,
@@ -64,3 +65,9 @@ class BlogService:
     def get_article(self, article_id: str) -> ArticleDetail | None:
         article = self._repository.get(article_id)
         return ArticleDetail.model_validate(article) if article else None
+
+    def create_article(self, article: ArticleRegistration) -> ArticleDetail:
+        return ArticleDetail.model_validate(self._repository.create(article))
+
+    def delete_article(self, article_id: str) -> bool:
+        return self._repository.delete(article_id)

@@ -19,6 +19,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(sesionInterceptor)
-                .addPathPatterns("/perfil", "/perfil/**", "/admin", "/admin/**");
+                .addPathPatterns("/perfil", "/perfil/**", "/admin", "/admin/**",
+                        "/proveedor", "/proveedor/**");
     }
 }

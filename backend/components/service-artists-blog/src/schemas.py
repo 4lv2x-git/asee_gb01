@@ -65,3 +65,11 @@ class ArticleSummary(ApiModel):
 
 class ArticleDetail(ArticleSummary):
     contenido: str
+
+
+class ArticleRegistration(ApiModel):
+    titulo: str = Field(min_length=3, max_length=160)
+    resumen: str = Field(min_length=10, max_length=500)
+    imagen: str | None = None
+    autor: str = Field(min_length=1, max_length=120)
+    contenido: str = Field(min_length=20)
