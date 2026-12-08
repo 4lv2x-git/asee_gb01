@@ -16,13 +16,16 @@
                 <h1>Mi perfil</h1>
                 <p>Consulta y actualiza los datos asociados a tu cuenta de Subsonic Festival.</p>
             </div>
-            <div class="page-head__meta" aria-label="Resumen de la cuenta">
+            <div class="page-head__meta" aria-label="Resumen y acciones de la cuenta">
                 <span class="badge"
                       th:classappend="${'badge--' + (usuario.rol != null ? usuario.rol : 'visitante')}"
                       th:text="${@textos.rol(usuario.rol)}">Cliente</span>
                 <span class="badge"
                       th:classappend="${usuario.estado == 'suspendido' ? 'badge--suspendido' : 'badge--activo'}"
                       th:text="${@textos.estado(usuario.estado)}">Activo</span>
+                <form th:action="@{/logout}" method="post" class="page-head__actions">
+                    <button class="btn btn--ghost btn--small" type="submit">Cerrar sesión</button>
+                </form>
             </div>
         </header>
 

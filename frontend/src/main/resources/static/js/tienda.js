@@ -8,7 +8,6 @@ const {
     toast,
     openModal,
     closeModal,
-    isLoggedIn,
     currentUserRole,
     initModalCloseButtons,
     initLoginModal,
@@ -23,8 +22,7 @@ const state = {
     ownerFilter: "todos",
     ownProductIds: new Set(),
     cart: readCart(),
-    quantities: {},
-    pendingCheckout: false
+    quantities: {}
 };
 
 const productImages = {
@@ -326,18 +324,15 @@ function addProductToCart(product, quantity) {
 function renderCart() {
     const items = document.querySelector("#cartItems");
     const summary = document.querySelector("#cartSummary");
-    const success = document.querySelector("#orderSuccess");
     const total = state.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
     if (!state.cart.length) {
         items.innerHTML = '<div class="empty-state empty-state--wide">Tu carrito está vacío.</div>';
         document.querySelector("#cartTotal").textContent = "0 €";
         summary.hidden = true;
-        success.hidden = true;
         return;
     }
 
-    success.hidden = true;
     summary.hidden = false;
     document.querySelector("#cartTotal").textContent = `${formatPrice(total)} €`;
     document.querySelector("#cartMessage").textContent = "";
@@ -345,7 +340,7 @@ function renderCart() {
     items.innerHTML = state.cart.map((item, index) => {
         const fromFestival = !item.productId && item.passId;
         const subtitle = fromFestival
-            ? `${item.eventName || "Pase del cartel"} · solo disponible en Festivales`
+            ? `${item.eventName || "Pase del festival"} · entrada para evento`
             : typeLabel(item.tipo || "producto");
         return `
             <article class="cart-item">
@@ -397,91 +392,6 @@ function renderCart() {
     });
 }
 
-function showOrderSuccess(order) {
-    const success = document.querySelector("#orderSuccess");
-    document.querySelector("#cartItems").innerHTML = "";
-    document.querySelector("#cartSummary").hidden = true;
-    success.hidden = false;
-    success.innerHTML = `
-        <div class="order-success__icon" aria-hidden="true">✓</div>
-        <h3>Pedido confirmado</h3>
-        <p>Tu compra se ha registrado correctamente. Puedes consultar el estado desde Mis pedidos.</p>
-        <dl class="order-success__data">
-            <div><dt>Pedido</dt><dd>${escapeHtml(order.id)}</dd></div>
-            <div><dt>Total</dt><dd>${formatPrice(order.importeTotal)} €</dd></div>
-            <div><dt>Estado</dt><dd>${escapeHtml(window.Subsonic.statusLabel(order.estado))}</dd></div>
-        </dl>
-        <div class="order-success__actions">
-            <a class="btn btn--primary" href="/pedidos.html">Ver mis pedidos</a>
-            <button class="btn btn--ghost" type="button" data-close-modal="cartModal">Seguir comprando</button>
-        </div>
-    `;
-    success.querySelector("[data-close-modal]").addEventListener("click", () => closeModal("cartModal"));
-}
-
-async function checkout() {
-    if (!state.cart.length) {
-        toast("El carrito está vacío");
-        return;
-    }
-
-    if (!isLoggedIn()) {
-        state.pendingCheckout = true;
-        closeModal("cartModal");
-        openModal("loginModal");
-        toast("Inicia sesión para finalizar la compra");
-        return;
-    }
-
-    const festivalItems = state.cart.filter(item => !item.productId && item.passId);
-    if (festivalItems.length) {
-        document.querySelector("#cartMessage").textContent =
-            "Los pases añadidos desde Festivales no se venden en esta tienda. Quítalos del carrito para continuar.";
-        return;
-    }
-
-    const lineas = state.cart.map(item => {
-        const line = {
-            productoId: item.productId,
-            cantidad: item.quantity
-        };
-        if (item.eventId) line.eventoId = item.eventId;
-        if (item.paseId) line.paseId = item.paseId;
-        return line;
-    });
-
-    const button = document.querySelector("#checkoutButton");
-    const message = document.querySelector("#cartMessage");
-    const originalText = button.textContent;
-    button.disabled = true;
-    button.textContent = "Procesando...";
-    message.textContent = "";
-
-    try {
-        const order = await api("/api/gateway/orders", {
-            method: "POST",
-            body: JSON.stringify({ lineas })
-        });
-        state.cart = [];
-        writeCart(state.cart);
-        renderCart();
-        showOrderSuccess(order);
-        loadProducts();
-    } catch (error) {
-        if (error.status === 401) {
-            state.pendingCheckout = true;
-            closeModal("cartModal");
-            openModal("loginModal");
-            toast("Tu sesión ha caducado. Vuelve a iniciar sesión.");
-        } else {
-            message.textContent = error.message;
-        }
-    } finally {
-        button.disabled = false;
-        button.textContent = originalText;
-    }
-}
-
 function initEvents() {
     document.querySelector("#storeQuery").addEventListener("input", event => {
         state.query = event.target.value;
@@ -502,20 +412,18 @@ function initEvents() {
         renderCart();
         openModal("cartModal");
     });
-    document.querySelector("#checkoutButton").addEventListener("click", checkout);
 
     initModalCloseButtons();
     initHeader();
-    initLoginModal(() => {
-        if (state.pendingCheckout) {
-            state.pendingCheckout = false;
-            window.setTimeout(() => {
-                openModal("cartModal");
-                checkout();
-            }, 500);
-        }
-    });
+    window.Subsonic.initCheckout();
+    initLoginModal(() => window.Subsonic.resumeCheckout());
 }
+
+window.addEventListener("subsonic:cart-updated", () => {
+    state.cart = readCart();
+    renderCart();
+    loadProducts();
+});
 
 renderCart();
 initEvents();

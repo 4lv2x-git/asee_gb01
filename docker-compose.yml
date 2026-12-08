@@ -1,11 +1,10 @@
 # ==============================================================================
-# Subsonic Festival - BACKEND-ONLY Docker Compose
+# Subsonic Festival - Docker Compose
 # ==============================================================================
 # Objetivo
-#   Levantar TODOS los microservicios del backend y TODAS sus bases de datos con
-#   un unico `docker compose up`, manteniendo cada base de datos aislada en su
-#   propio contenedor y volumen. El frontend (Spring Boot, puerto 8080) NO se
-#   incluye: se ejecuta fuera de Docker, como antes.
+#   Levantar frontend, microservicios del backend y bases de datos con un unico
+#   `docker compose up`, manteniendo cada base de datos aislada en su contenedor
+#   y volumen.
 #
 # Uso (desde la raiz del repositorio)
 #   docker compose -f docker-compose.yml up --build -d
@@ -20,21 +19,14 @@
 #   subsonic-artists-blog              8002       8000
 #   subsonic-grounds (recintos)        8004       8000
 #   subsonic-inventory-manager         8081       8081
+#   subsonic-web (frontend)            8080       8080
 #   mongo (auth, replica set rs0)      27017      27017
 #   mongo-artists                      27018      27017
 #   postgres-festivals                 5433       5432
 #   postgres-inventory                 5434       5432
 #
-# Nota sobre el frontend
-#   El frontend espera GATEWAY_EVENTS_URL=http://localhost:8000 por defecto,
-#   pero ese puerto lo ocupa subsonic-auth. Con este compose hay que arrancar el
-#   frontend con:
-#     $env:GATEWAY_EVENTS_URL = "http://localhost:8001"
-#   El resto de valores por defecto del frontend ya coinciden con este compose:
-#     USERS_AUTH_API_URL=http://localhost:8000
-#     GATEWAY_ARTISTS_URL=http://localhost:8002
-#     GATEWAY_INVENTORY_URL=http://localhost:8081
-#     GATEWAY_GROUNDS_URL=http://localhost:8004
+# El frontend usa nombres DNS de servicio y puertos internos dentro de Docker;
+# solo el puerto 8080 se publica para acceder desde el navegador del host.
 #
 # Bases de datos: una por componente, sin compartir volumenes
 #   mongo            -> subsonic_users      (replica set rs0, init incluida aqui)
@@ -49,7 +41,7 @@
 # borrado; este fichero es independiente y se ejecuta desde la raiz.
 # ==============================================================================
 
-name: subsonic-backend
+name: subsonic
 
 # Valores compartidos. Anclas YAML: se resuelven antes de que Compose lea el
 # fichero, por lo que no son "servicios" ni opciones extra.
@@ -276,6 +268,12 @@ services:
       - "127.0.0.1:8001:8000"
     networks:
       - subsonic-backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/eventos?page=1&limit=1', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
 
   # Inventario y pedidos (Spring Boot). El Dockerfile ya fija SERVER_PORT=8081.
   inventory-manager:
@@ -290,16 +288,25 @@ services:
         condition: service_healthy
       auth:
         condition: service_started
+      festivals:
+        condition: service_healthy
     environment:
       SERVER_PORT: 8081
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-inventory:5432/inventory_db
       SPRING_DATASOURCE_USERNAME: *postgres_user
       SPRING_DATASOURCE_PASSWORD: *postgres_password
       USERS_AUTH_API_URL: http://auth:8000
+      FESTIVALS_SERVICE_URL: http://festivals:8000
     ports:
       - "127.0.0.1:8081:8081"
     networks:
       - subsonic-backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/inventario/productos >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   # Recintos y espacios. No tiene base de datos de servidor: usa SQLite en un
   # volumen propio. El alias `subsonic-spaces` mantiene el nombre que el codigo
@@ -321,6 +328,38 @@ services:
       subsonic-backend:
         aliases:
           - subsonic-spaces
+
+  # Aplicacion web Spring Boot y gateway hacia los microservicios.
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: subsonic/frontend:local
+    container_name: subsonic-web
+    restart: unless-stopped
+    depends_on:
+      auth:
+        condition: service_started
+      artists-blog:
+        condition: service_started
+      festivals:
+        condition: service_healthy
+      inventory-manager:
+        condition: service_healthy
+      grounds:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8080
+      USERS_AUTH_API_URL: http://auth:8000
+      GATEWAY_AUTH_URL: http://auth:8000
+      GATEWAY_EVENTS_URL: http://festivals:8000
+      GATEWAY_ARTISTS_URL: http://artists-blog:8000
+      GATEWAY_INVENTORY_URL: http://inventory-manager:8081
+      GATEWAY_GROUNDS_URL: http://grounds:8000
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - subsonic-backend
 
 # ==============================================================================
 # VOLUMENES: cada base de datos tiene el suyo. No se comparten datos entre

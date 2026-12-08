@@ -8,11 +8,14 @@ import com.subsonicfestival.inventory.exception.InsufficientStockException;
 import com.subsonicfestival.inventory.exception.ResourceNotFoundException;
 import com.subsonicfestival.inventory.repository.PedidoRepository;
 import com.subsonicfestival.inventory.repository.ProductoRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -20,14 +23,22 @@ import java.util.stream.Collectors;
 @Service
 public class PedidoServiceImpl implements PedidoService {
 
+    private static final Logger log = LoggerFactory.getLogger(PedidoServiceImpl.class);
+
     private final PedidoRepository pedidoRepository;
     private final ProductoRepository productoRepository;
     private final InternoService internoService;
+    private final FestivalPaseClient festivalPaseClient;
 
-    public PedidoServiceImpl(PedidoRepository pedidoRepository, ProductoRepository productoRepository, InternoService internoService) {
+    public PedidoServiceImpl(
+            PedidoRepository pedidoRepository,
+            ProductoRepository productoRepository,
+            InternoService internoService,
+            FestivalPaseClient festivalPaseClient) {
         this.pedidoRepository = pedidoRepository;
         this.productoRepository = productoRepository;
         this.internoService = internoService;
+        this.festivalPaseClient = festivalPaseClient;
     }
 
     @Override
@@ -42,8 +53,7 @@ public class PedidoServiceImpl implements PedidoService {
         // 2. Validar líneas y productos
         double importeTotal = 0.0;
         List<Producto> productosParaActualizar = new ArrayList<>();
-        List<LineaPedido> lineasEntidad = new ArrayList<>();
-        List<EntradaAdquirida> entradasEntidad = new ArrayList<>();
+        List<ReservaPase> reservasPases = new ArrayList<>();
 
         String pedidoId = "ped-" + UUID.randomUUID().toString().substring(0, 8);
         LocalDateTime ahora = LocalDateTime.now();
@@ -58,36 +68,58 @@ public class PedidoServiceImpl implements PedidoService {
                 .build();
 
         for (LineaPedidoCreacionDTO lineaDTO : pedidoCreacionDTO.getLineas()) {
-            Producto producto = productoRepository.findById(lineaDTO.getProductoId())
-                    .orElseThrow(() -> new ResourceNotFoundException("PRODUCTO_NO_ENCONTRADO",
-                            "Producto no encontrado: " + lineaDTO.getProductoId()));
+            boolean paseDeFestival = lineaDTO.getEventoId() != null && lineaDTO.getPaseId() != null;
+            Producto producto = null;
+            String productoId;
+            String nombreProducto;
+            double precioUnitario;
 
-            // Si es un pase o entrada asociado a evento, validar con Gestor de Eventos
-            if (lineaDTO.getPaseId() != null || lineaDTO.getEventoId() != null || producto.getTipo() == TipoProducto.PASE) {
-                String eventoId = lineaDTO.getEventoId() != null ? lineaDTO.getEventoId() : "evento-general";
-                String paseId = lineaDTO.getPaseId() != null ? lineaDTO.getPaseId() : producto.getId();
-                internoService.verificarEventoPase(eventoId, paseId);
+            if (paseDeFestival) {
+                FestivalPaseClient.Pase pase = festivalPaseClient.obtenerPaseDisponible(
+                        lineaDTO.getEventoId(),
+                        lineaDTO.getPaseId(),
+                        lineaDTO.getCantidad());
+                productoId = pase.id();
+                nombreProducto = pase.nombre();
+                precioUnitario = pase.precio();
+                reservasPases.add(new ReservaPase(
+                        lineaDTO.getEventoId(),
+                        lineaDTO.getPaseId(),
+                        lineaDTO.getCantidad()));
+            } else {
+                producto = productoRepository.findById(lineaDTO.getProductoId())
+                        .orElseThrow(() -> new ResourceNotFoundException("PRODUCTO_NO_ENCONTRADO",
+                                "Producto no encontrado: " + lineaDTO.getProductoId()));
+
+                if (lineaDTO.getPaseId() != null
+                        || lineaDTO.getEventoId() != null
+                        || producto.getTipo() == TipoProducto.PASE) {
+                    String eventoId = lineaDTO.getEventoId() != null ? lineaDTO.getEventoId() : "evento-general";
+                    String paseId = lineaDTO.getPaseId() != null ? lineaDTO.getPaseId() : producto.getId();
+                    internoService.verificarEventoPase(eventoId, paseId);
+                }
+
+                if (producto.getStockDisponible() < lineaDTO.getCantidad()) {
+                    throw new InsufficientStockException(
+                            "No hay stock suficiente para el producto: " + producto.getNombre());
+                }
+
+                producto.setStockDisponible(producto.getStockDisponible() - lineaDTO.getCantidad());
+                productosParaActualizar.add(producto);
+                productoId = producto.getId();
+                nombreProducto = producto.getNombre();
+                precioUnitario = producto.getPrecio();
             }
 
-            // Validar stock suficiente
-            if (producto.getStockDisponible() < lineaDTO.getCantidad()) {
-                throw new InsufficientStockException("No hay stock suficiente para el producto: " + producto.getNombre());
-            }
-
-            // Reducir stock
-            producto.setStockDisponible(producto.getStockDisponible() - lineaDTO.getCantidad());
-            productosParaActualizar.add(producto);
-
-            // Calcular subtotales
-            double subtotal = producto.getPrecio() * lineaDTO.getCantidad();
+            double subtotal = precioUnitario * lineaDTO.getCantidad();
             importeTotal += subtotal;
 
             LineaPedido linea = LineaPedido.builder()
                     .pedido(pedido)
-                    .productoId(producto.getId())
-                    .nombreProducto(producto.getNombre())
+                    .productoId(productoId)
+                    .nombreProducto(nombreProducto)
                     .cantidad(lineaDTO.getCantidad())
-                    .precioUnitario(producto.getPrecio())
+                    .precioUnitario(precioUnitario)
                     .subtotal(subtotal)
                     .eventoId(lineaDTO.getEventoId())
                     .paseId(lineaDTO.getPaseId())
@@ -95,15 +127,17 @@ public class PedidoServiceImpl implements PedidoService {
 
             pedido.addLinea(linea);
 
-            // Si es entrada o pase, generar registros de EntradaAdquirida por cada unidad
-            if (producto.getTipo() == TipoProducto.ENTRADA || producto.getTipo() == TipoProducto.PASE) {
+            boolean generaEntrada = paseDeFestival
+                    || producto.getTipo() == TipoProducto.ENTRADA
+                    || producto.getTipo() == TipoProducto.PASE;
+            if (generaEntrada) {
                 for (int i = 0; i < lineaDTO.getCantidad(); i++) {
                     String entradaId = "ent-" + UUID.randomUUID().toString().substring(0, 8);
                     EntradaAdquirida entrada = EntradaAdquirida.builder()
                             .id(entradaId)
                             .pedido(pedido)
                             .usuarioId(usuarioId)
-                            .productoId(producto.getId())
+                            .productoId(productoId)
                             .eventoId(lineaDTO.getEventoId())
                             .paseId(lineaDTO.getPaseId())
                             .fechaCompra(ahora)
@@ -117,13 +151,48 @@ public class PedidoServiceImpl implements PedidoService {
 
         pedido.setImporteTotal(importeTotal);
 
-        // Guardar stock actualizado
-        productoRepository.saveAll(productosParaActualizar);
+        List<ReservaPase> reservasAplicadas = new ArrayList<>();
+        try {
+            for (ReservaPase reserva : reservasPases) {
+                festivalPaseClient.ajustarStock(
+                        reserva.eventoId(),
+                        reserva.paseId(),
+                        "decrementar",
+                        reserva.cantidad());
+                reservasAplicadas.add(reserva);
+            }
 
-        // Guardar pedido (en cascada guarda líneas y entradas)
-        Pedido pedidoGuardado = pedidoRepository.save(pedido);
+            productoRepository.saveAll(productosParaActualizar);
+            Pedido pedidoGuardado = pedidoRepository.save(pedido);
+            pedidoRepository.flush();
+            return mapToDTO(pedidoGuardado);
+        } catch (RuntimeException exception) {
+            restaurarStockPases(reservasAplicadas, exception);
+            throw exception;
+        }
+    }
 
-        return mapToDTO(pedidoGuardado);
+    private void restaurarStockPases(List<ReservaPase> reservasAplicadas, RuntimeException errorOriginal) {
+        Collections.reverse(reservasAplicadas);
+        for (ReservaPase reserva : reservasAplicadas) {
+            try {
+                festivalPaseClient.ajustarStock(
+                        reserva.eventoId(),
+                        reserva.paseId(),
+                        "incrementar",
+                        reserva.cantidad());
+            } catch (RuntimeException errorRestauracion) {
+                errorOriginal.addSuppressed(errorRestauracion);
+                log.error(
+                        "No se pudo restaurar el stock del pase {} del evento {} tras fallar el pedido",
+                        reserva.paseId(),
+                        reserva.eventoId(),
+                        errorRestauracion);
+            }
+        }
+    }
+
+    private record ReservaPase(String eventoId, String paseId, int cantidad) {
     }
 
     @Override

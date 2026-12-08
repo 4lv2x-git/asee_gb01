@@ -29,15 +29,12 @@
                     <span class="active-session__dot" aria-hidden="true"></span>
                     <p>
                         Sesión iniciada como <strong th:text="${sesionActiva.nombre}">tu cuenta</strong>.
-                        Puedes continuar o entrar con otra cuenta.
+                        Puedes continuar con tu cuenta o gestionar tu perfil.
                     </p>
                 </div>
                 <div class="active-session__actions">
                     <a class="btn btn--ghost btn--small" th:if="${sesionActiva.esAdmin()}" th:href="@{/admin}">Continuar</a>
                     <a class="btn btn--ghost btn--small" th:unless="${sesionActiva.esAdmin()}" th:href="@{/perfil}">Continuar</a>
-                    <form th:action="@{/logout}" method="post">
-                        <button class="btn btn--ghost btn--small" type="submit">Cerrar sesión</button>
-                    </form>
                 </div>
             </div>
 

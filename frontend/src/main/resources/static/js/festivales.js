@@ -216,7 +216,7 @@ async function openFestival(id) {
 function addToCart(item) {
     const cart = JSON.parse(localStorage.getItem(cartKey) || "[]");
     const existing = cart.find(entry => entry.passId === item.passId);
-    if (existing) existing.quantity += 1;
+    if (existing) existing.quantity += item.quantity;
     else cart.push(item);
     localStorage.setItem(cartKey, JSON.stringify(cart));
     document.querySelector("#cartCount").textContent =
@@ -276,17 +276,12 @@ function closeModal(id) {
     modal.setAttribute("aria-hidden", "true");
 }
 
-document.querySelector("#cartButton").addEventListener("click", () => openModal("cartModal"));
+document.querySelector("#cartButton").addEventListener("click", () => {
+    renderCart();
+    openModal("cartModal");
+});
 document.querySelectorAll("[data-close-cart]").forEach(button => button.addEventListener("click", () => closeModal("cartModal")));
 document.querySelectorAll("[data-close-account]").forEach(button => button.addEventListener("click", () => closeModal("accountModal")));
-document.querySelector("#checkoutButton").addEventListener("click", () => {
-    const toast = document.querySelector("#toast");
-    toast.textContent = localStorage.getItem("subsonic-token")
-        ? "Preparando el pedido..."
-        : "Inicia sesión para finalizar la compra";
-    toast.classList.add("toast--visible");
-    setTimeout(() => toast.classList.remove("toast--visible"), 2500);
-});
 document.querySelector("#loginForm").addEventListener("submit", async event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -300,13 +295,17 @@ document.querySelector("#loginForm").addEventListener("submit", async event => {
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.detail || "Credenciales incorrectas");
-        localStorage.setItem("subsonic-token", result.accessToken || result.access_token || result.token);
+        window.Subsonic.setToken(result.accessToken || result.access_token || result.token);
         message.textContent = "Sesión iniciada";
         setTimeout(() => closeModal("accountModal"), 500);
+        window.Subsonic.resumeCheckout();
     } catch (error) {
         message.textContent = error.message;
     }
 });
 
+window.addEventListener("subsonic:cart-updated", renderCart);
+window.Subsonic.initHeader();
+window.Subsonic.initCheckout();
 renderCart();
 loadFestivals();

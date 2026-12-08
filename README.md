@@ -2,7 +2,7 @@
 
 Aplicación web para consultar festivales, artistas y noticias, comprar productos y gestionar pedidos, entradas y espacios para proveedores. El proyecto utiliza una arquitectura de microservicios: cada servicio tiene responsabilidades y almacenamiento propios, y el frontend coordina las llamadas mediante un gateway.
 
-> **Estado de ejecución:** Docker Compose contiene actualmente el backend y las bases de datos. El frontend Spring Boot se ejecuta en el host con Maven; su contenedorización está pendiente.
+> **Ejecución local:** Docker Compose levanta el frontend, el backend y las bases de datos como un stack llamado `subsonic`. El frontend también puede ejecutarse por separado con Maven durante el desarrollo.
 
 ## Integrantes del grupo
 
@@ -42,7 +42,7 @@ El panel de usuarios permite al gestor consultar cuentas, editarlas, suspenderla
 | --- | --- | --- |
 | `/` | Inicio, contenido destacado y globo con ubicaciones de festivales. Al seleccionar un marcador se abre el festival correspondiente. | Público |
 | `/festivales.html` | Catálogo y detalle de festivales, eventos y pases. | Consulta pública; las compras requieren el flujo de cliente |
-| `/tienda.html` | Catálogo de merchandising, carrito y compra. Los productos muestran la empresa proveedora. | Consulta pública; compra para clientes; proveedores pueden filtrar sus productos |
+| `/tienda.html` | Catálogo de merchandising y carrito compartido. Los productos muestran la empresa proveedora. | Consulta pública; compra para clientes; proveedores pueden filtrar sus productos |
 | `/artistas` | Catálogo y fichas de artistas. | Público |
 | `/blog` | Noticias y artículos del festival. | Consulta pública; publicación y retirada para el gestor |
 | `/pedidos.html` | Pedidos del cliente, detalle y solicitudes de cancelación. | Cliente autenticado; el visitante recibe la invitación a iniciar sesión |
@@ -55,41 +55,72 @@ El panel de usuarios permite al gestor consultar cuentas, editarlas, suspenderla
 
 La navegación se adapta al perfil: el proveedor dispone de «Mis productos» y el gestor de «Panel de gestión». El icono de cuenta lleva al acceso o al perfil según la sesión.
 
+## Compra y métodos de pago
+
+El carrito es compartido entre Inicio, Festivales y Tienda. Se puede finalizar desde cualquiera de esas páginas, incluso con una selección mixta de merchandising y pases de festivales. Al confirmar, el backend valida el cliente y el stock; el pedido queda registrado en Inventario y el stock de pases se actualiza en Festivales.
+
+El formulario permite seleccionar Tarjeta (Mastercard), PayPal o Apple Pay. La aplicación no está conectada a esos proveedores y no realiza cobros. Los datos escritos en los campos de tarjeta no se envían al backend ni se guardan; únicamente se envían las líneas del pedido, que se registra y actualiza el stock correspondiente.
+
 ## Ejecución local en Windows
 
 ### Requisitos
 
 - Docker Desktop con Docker Compose.
-- JDK 17 o posterior.
-- Maven 3.8 o posterior.
 
-### 1. Iniciar backend y bases de datos
+### Iniciar la aplicación completa
 
-Desde la carpeta raiz del repositorio:
+Desde la carpeta raíz del repositorio:
 
 ```powershell
 docker compose up --build -d
 docker compose ps
 ```
 
-Compose inicia los servicios del backend y sus bases de datos. La primera ejecucion construye las imagenes. Espera a que los contenedores indiquen que estan iniciados antes de arrancar el frontend.
+Compose construye las imágenes que falten y arranca los servicios. El frontend queda disponible en <http://localhost:8080>. El proyecto aparece en Docker Desktop como `subsonic`.
 
-### 2. Iniciar el frontend
+### Cómo funciona la contenerización
 
-En otra terminal PowerShell, también desde la raíz:
+El archivo `docker-compose.yml` define el stack local completo. Compose construye las imágenes de los microservicios y el frontend a partir de sus Dockerfiles, y descarga las imágenes oficiales de MongoDB y PostgreSQL. El [Dockerfile del frontend](frontend/Dockerfile) y el del gestor de inventario usan varias etapas: Maven y JDK 17 compilan el JAR y una imagen JRE 17 más ligera lo ejecuta. Los servicios Python se ejecutan con Uvicorn.
+
+Todos los contenedores se conectan a la red bridge `subsonic_backend`. Dentro de Docker se localizan por el nombre del servicio —por ejemplo, `frontend` llama a `inventory-manager:8081` y este a `festivals:8000`—, no mediante `localhost`. Para el navegador y las herramientas del host, Compose publica los puertos indicados más abajo, ligados a `127.0.0.1`.
+
+MongoDB y PostgreSQL se ejecutan en contenedores separados. Cada base de datos conserva sus archivos en un volumen Docker con nombre; Recintos conserva su SQLite en otro volumen. Recrear imágenes o contenedores no elimina esos datos. `mongo-rs-init` es una tarea auxiliar de una sola ejecución que inicializa el replica set requerido por autenticación y termina correctamente al acabar. Los healthchecks de Festivales e Inventario permiten que Compose espere a que respondan antes de iniciar los servicios que dependen de ellos.
+
+Las imágenes contienen una versión construida del código: los cambios no aparecen en un contenedor existente hasta reconstruir el servicio correspondiente. Para reconstruir el frontend tras modificarlo:
 
 ```powershell
-$env:GATEWAY_EVENTS_URL = "http://localhost:8001"
+docker compose up --build -d frontend
+```
+
+Para reconstruir Inventario y pedidos:
+
+```powershell
+docker compose up --build -d inventory-manager
+```
+
+Si cambias la configuración compartida de Compose o quieres reconstruir todo el stack:
+
+```powershell
+docker compose up --build -d
+```
+
+Consulta el estado y los registros con:
+
+```powershell
+docker compose ps
+docker compose logs -f frontend inventory-manager festivals
+```
+
+Para desarrollar el frontend sin Docker, instala JDK 17+ y Maven 3.8+ y ejecuta:
+
+```powershell
 mvn -f frontend\pom.xml spring-boot:run
 ```
 
-Abre <http://localhost:8080>. Mantén esa terminal abierta mientras uses la aplicación. Si aparece «Port 8080 was already in use», detén la instancia anterior del frontend antes de volver a iniciarlo.
+En Compose, el frontend llama a los servicios por sus nombres internos (`auth`, `festivals`, `artists-blog`, `inventory-manager` y `grounds`). No uses las direcciones `localhost` del host desde dentro del contenedor.
 
-La URL de festivales se fija a `8001` porque `8000` pertenece al servicio de autenticación en este Compose. Las demás URL locales están configuradas en `frontend/src/main/resources/application.properties`.
+### Detener los servicios
 
-### 3. Detener los servicios
-
-- Detén el frontend con `Ctrl+C` en su terminal.
 - Detén los contenedores con `docker compose down`.
 - `docker compose down` conserva los datos de los volúmenes.
 - **`docker compose down -v` elimina también los volúmenes y los datos persistidos.** Úsalo solo si quieres reiniciar las bases de datos desde cero.
@@ -110,7 +141,7 @@ El seed no sobrescribe una cuenta que ya exista. Por tanto, cambiar `ADMIN_PASSW
 
 | Puerto del host | Servicio |
 | --- | --- |
-| `8080` | Frontend Spring Boot, ejecutado con Maven |
+| `8080` | Frontend Spring Boot en Docker (o Maven en modo desarrollo) |
 | `8000` | Autenticacion y usuarios |
 | `8001` | Festivales |
 | `8002` | Artistas y blog |
@@ -124,6 +155,8 @@ Las API FastAPI ofrecen documentación interactiva en `/docs` en sus puertos res
 ## Persistencia y datos de demostración
 
 Los datos se guardan en bases de datos con volúmenes persistentes; reiniciar o recrear un contenedor no borra los datos. Los volúmenes de Compose son independientes para autenticación, artistas/blog, festivales, inventario y recintos.
+
+Al cambiar el grupo de Compose de `subsonic-backend` a `subsonic`, Docker puede avisar que los volúmenes existentes conservan etiquetas del nombre anterior. Compose reutiliza los mismos volúmenes por nombre; no se han borrado ni migrado los datos.
 
 Algunos servicios pueden cargar datos de demostración cuando sus catálogos están vacíos. Los festivales, productos, pedidos, usuarios y reservas se almacenan en sus respectivos servicios. Para eliminar todos los datos locales de Compose se necesita borrar los volúmenes con `docker compose down -v`.
 

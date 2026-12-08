@@ -84,9 +84,6 @@
                           th:text="${usuarioActual != null ? @textos.rol(usuarioActual.rol) : ''}">Cliente</span>
                 </span>
             </a>
-            <form th:action="@{/logout}" method="post">
-                <button class="btn btn--ghost btn--small" type="submit">Salir</button>
-            </form>
         </div>
     </div>
 </header>
