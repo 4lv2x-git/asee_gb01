@@ -7,6 +7,7 @@ const {
     formatPrice,
     api,
     getToken,
+    isLoggedIn,
     setToken,
     currentUser,
     currentUserRole,
@@ -36,7 +37,7 @@ const STATUS_LABELS = {
 };
 
 const ROLE_LABELS = {
-    admin: "administrador",
+    admin: "gestor",
     proveedor: "proveedor",
     cliente: "cliente",
     gestor: "gestor"
@@ -55,7 +56,7 @@ function statusClass(status) {
 
 function isManageRole() {
     const role = currentUserRole();
-    return role === "admin" || role === "proveedor";
+    return role === "admin" || role === "gestor";
 }
 
 function isProvider() {
@@ -85,7 +86,7 @@ function servicesOf(ground) {
 }
 
 function updateSessionUi() {
-    const logged = Boolean(getToken());
+    const logged = isLoggedIn();
     const role = currentUserRole();
     const newButton = document.querySelector("#newGroundButton");
     const loginButton = document.querySelector("#groundsLoginButton");
@@ -204,7 +205,7 @@ function renderGrounds() {
         grid.innerHTML = `
             <div class="empty-state empty-state--wide ground-empty">
                 <strong>Todavía no hay espacios publicados</strong>
-                <p>El Gestor de Espacios está disponible, pero su catálogo está vacío. ${isManageRole() ? "Publica el primero para abrir el mapa del festival." : "Vuelve pronto para descubrir las zonas disponibles."}</p>
+                <p>${isManageRole() ? "Publica el primer espacio para abrir el mapa del festival." : "Vuelve pronto para descubrir las zonas disponibles."}</p>
                 ${isManageRole() ? '<button class="btn btn--primary" type="button" data-new-ground>Publicar el primer espacio</button>' : ""}
             </div>
         `;
@@ -295,7 +296,7 @@ function openGroundDetail(groundId) {
     const status = String(ground.estado || "").toLowerCase();
     const available = status === "disponible";
     const manage = isManageRole();
-    const logged = Boolean(getToken());
+    const logged = isLoggedIn();
 
     document.querySelector("#groundModalTitle").textContent = ground.tipo || "Espacio";
 
@@ -444,7 +445,7 @@ async function rentGround(groundId) {
         return;
     }
 
-    if (!getToken()) {
+    if (!isLoggedIn()) {
         state.pendingRentId = groundId;
         closeModal("groundModal");
         openModal("loginModal");
@@ -510,8 +511,8 @@ async function loadGrounds() {
         count.textContent = "Catálogo no disponible";
         grid.innerHTML = `
             <div class="empty-state empty-state--wide empty-state--error ground-empty">
-                <strong>No se pudo conectar con el Gestor de Espacios</strong>
-                <p>Comprueba que el microservicio de recintos esté iniciado y que el gateway pueda acceder a él.</p>
+                <strong>No se pudo cargar el catálogo de espacios</strong>
+                <p>Comprueba tu conexión e inténtalo de nuevo.</p>
                 <button class="btn btn--ghost" type="button" id="retryGrounds">Reintentar</button>
             </div>
         `;
@@ -570,4 +571,7 @@ function initEvents() {
 
 updateSessionUi();
 initEvents();
-loadGrounds();
+Promise.resolve(window.SubsonicSessionReady).then(() => {
+    updateSessionUi();
+    loadGrounds();
+});

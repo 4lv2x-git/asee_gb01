@@ -8,7 +8,8 @@ const {
     toast,
     openModal,
     closeModal,
-    getToken,
+    isLoggedIn,
+    currentUserRole,
     initModalCloseButtons,
     initLoginModal,
     initHeader
@@ -19,6 +20,8 @@ const state = {
     category: "todos",
     query: "",
     sort: "relevancia",
+    ownerFilter: "todos",
+    ownProductIds: new Set(),
     cart: readCart(),
     quantities: {},
     pendingCheckout: false
@@ -70,8 +73,22 @@ async function loadProducts() {
     grid.innerHTML = '<div class="loading-card loading-card--wide">Cargando catálogo...</div>';
 
     try {
-        const products = await api("/api/gateway/products");
-        state.products = Array.isArray(products) ? products : [];
+        await Promise.resolve(window.SubsonicSessionReady);
+        const isProvider = currentUserRole() === "proveedor";
+        const ownerFilter = document.querySelector("#storeOwnerFilterWrap");
+        ownerFilter.hidden = !isProvider;
+        if (!isProvider) state.ownerFilter = "todos";
+
+        const [products, ownProducts] = await Promise.all([
+            api("/api/gateway/products?tipo=merchandising"),
+            isProvider ? api("/api/gateway/products/mine") : Promise.resolve([])
+        ]);
+        state.ownProductIds = new Set(
+            Array.isArray(ownProducts) ? ownProducts.map(product => String(product.id)) : []
+        );
+        state.products = Array.isArray(products)
+            ? products.filter(product => String(product.tipo || "").toLowerCase() === "merchandising")
+            : [];
         state.products.forEach(product => {
             state.quantities[product.id] = 1;
         });
@@ -84,8 +101,8 @@ async function loadProducts() {
         document.querySelector("#storeCount").textContent = "Catálogo no disponible";
         grid.innerHTML = `
             <div class="empty-state empty-state--wide empty-state--error">
-                <strong>No se pudo conectar con el gestor de inventario</strong>
-                <p>Comprueba que el microservicio de inventario esté iniciado en el puerto 8081 y que el gateway pueda acceder a él.</p>
+                <strong>No se pudo cargar la tienda</strong>
+                <p>Comprueba tu conexión e inténtalo de nuevo.</p>
                 <button class="btn btn--ghost" type="button" id="retryProducts">Reintentar</button>
             </div>
         `;
@@ -96,10 +113,10 @@ async function loadProducts() {
 function filteredProducts() {
     const query = state.query.trim().toLowerCase();
     let products = state.products.filter(product => {
-        const typeMatch = state.category === "todos" ||
-            String(product.tipo || "").toLowerCase() === state.category;
-        const text = `${product.nombre || ""} ${product.descripcion || ""}`.toLowerCase();
-        return typeMatch && (!query || text.includes(query));
+        const typeMatch = String(product.tipo || "").toLowerCase() === "merchandising";
+        const text = `${product.nombre || ""} ${product.descripcion || ""} ${product.empresaProveedor || ""}`.toLowerCase();
+        const ownerMatch = state.ownerFilter !== "mios" || state.ownProductIds.has(String(product.id));
+        return typeMatch && ownerMatch && (!query || text.includes(query));
     });
 
     products = [...products].sort((a, b) => {
@@ -121,7 +138,12 @@ function renderProducts() {
         : "Sin resultados para los filtros seleccionados";
 
     if (!state.products.length) {
-        grid.innerHTML = '<div class="empty-state empty-state--wide"><strong>Catálogo vacío</strong><p>El gestor de inventario todavía no ha publicado productos.</p></div>';
+        grid.innerHTML = '<div class="empty-state empty-state--wide"><strong>Catálogo vacío</strong><p>Pronto encontrarás nuevos productos de merchandising.</p></div>';
+        return;
+    }
+
+    if (!products.length && state.ownerFilter === "mios") {
+        grid.innerHTML = '<div class="empty-state empty-state--wide"><strong>Aún no has publicado productos</strong><p>Publica merchandising desde tu área de proveedor para verlo aquí.</p><a class="btn btn--primary" href="/proveedor/productos">Publicar un producto</a></div>';
         return;
     }
 
@@ -147,6 +169,7 @@ function renderProducts() {
                 <div class="product-card__body">
                     <p class="product-card__eyebrow">${escapeHtml(typeLabel(product.tipo))} · Subsonic Store</p>
                     <h3><button class="product-card__title-button" type="button" data-view-product="${escapeHtml(product.id)}">${escapeHtml(product.nombre)}</button></h3>
+                    <p class="product-card__seller">${escapeHtml(product.empresaProveedor || "Empresa no indicada")}</p>
                     <p class="product-card__description">${escapeHtml(product.descripcion || "Producto oficial de Subsonic Festival.")}</p>
                     <div class="product-card__footer">
                         <p class="product-card__price"><strong>${formatPrice(product.precio)}</strong><span>€</span></p>
@@ -225,6 +248,7 @@ function renderProductDetail(product) {
             <span class="product-card__stock ${info.className}">${escapeHtml(info.text)}</span>
         </div>
         <p class="product-detail__eyebrow">${escapeHtml(typeLabel(product.tipo))} · ${escapeHtml(product.id)}</p>
+        <p class="product-detail__seller">Empresa: ${escapeHtml(product.empresaProveedor || "Empresa no indicada")}</p>
         <p class="product-detail__description">${escapeHtml(product.descripcion || "Producto oficial de Subsonic Festival.")}</p>
         <div class="product-detail__row">
             <div class="product-detail__price">
@@ -381,7 +405,7 @@ function showOrderSuccess(order) {
     success.innerHTML = `
         <div class="order-success__icon" aria-hidden="true">✓</div>
         <h3>Pedido confirmado</h3>
-        <p>Tu compra se ha registrado correctamente en el gestor de inventario.</p>
+        <p>Tu compra se ha registrado correctamente. Puedes consultar el estado desde Mis pedidos.</p>
         <dl class="order-success__data">
             <div><dt>Pedido</dt><dd>${escapeHtml(order.id)}</dd></div>
             <div><dt>Total</dt><dd>${formatPrice(order.importeTotal)} €</dd></div>
@@ -401,7 +425,7 @@ async function checkout() {
         return;
     }
 
-    if (!getToken()) {
+    if (!isLoggedIn()) {
         state.pendingCheckout = true;
         closeModal("cartModal");
         openModal("loginModal");
@@ -464,18 +488,13 @@ function initEvents() {
         renderProducts();
     });
 
-    document.querySelector("#storeCategories").addEventListener("click", event => {
-        const button = event.target.closest("[data-category]");
-        if (!button) return;
-        state.category = button.dataset.category;
-        document.querySelectorAll("#storeCategories [data-category]").forEach(candidate => {
-            candidate.classList.toggle("active", candidate === button);
-        });
+    document.querySelector("#storeSort").addEventListener("change", event => {
+        state.sort = event.target.value;
         renderProducts();
     });
 
-    document.querySelector("#storeSort").addEventListener("change", event => {
-        state.sort = event.target.value;
+    document.querySelector("#storeOwnerFilter").addEventListener("change", event => {
+        state.ownerFilter = event.target.value;
         renderProducts();
     });
 

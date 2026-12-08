@@ -20,6 +20,7 @@ class User(Document):
     estado: Estado = Estado.ACTIVO
     email_verificado: bool = False
     direccion: Optional[str] = None
+    empresa: Optional[str] = None
     tipo_servicio: Optional[str] = None
     descripcion_servicio: Optional[str] = None
     token_version: int = 0

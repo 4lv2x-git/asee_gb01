@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 
-from src.schemas import ArtistRegistration
+from src.schemas import ArticleRegistration, ArtistRegistration
 from src.services import ArtistService, BlogService
 
 
@@ -60,6 +60,16 @@ class FakeArticleRepository:
             "fechaPublicacion": datetime(2026, 1, 1, tzinfo=timezone.utc),
         }
 
+    def create(self, article):
+        return {
+            **article.model_dump(by_alias=True, exclude_none=True),
+            "id": "article-2",
+            "fechaPublicacion": datetime(2026, 1, 2, tzinfo=timezone.utc),
+        }
+
+    def delete(self, article_id):
+        return article_id == "article-1"
+
 
 class ArtistsServiceTests(unittest.TestCase):
     def setUp(self):
@@ -95,6 +105,21 @@ class BlogServiceTests(unittest.TestCase):
         self.assertEqual(articles[0].titulo, "News")
         self.assertEqual(article.contenido, "Full article")
         self.assertIsNone(self.service.get_article("missing"))
+
+    def test_create_and_delete_article(self):
+        article = self.service.create_article(
+            ArticleRegistration(
+                titulo="New article",
+                resumen="A sufficiently long summary",
+                autor="Editor",
+                contenido="This is a sufficiently long article body.",
+            )
+        )
+
+        self.assertEqual(article.id, "article-2")
+        self.assertEqual(article.autor, "Editor")
+        self.assertTrue(self.service.delete_article("article-1"))
+        self.assertFalse(self.service.delete_article("missing"))
 
 
 if __name__ == "__main__":

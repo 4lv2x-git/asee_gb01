@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -31,6 +32,18 @@ public class InventarioServiceImpl implements InventarioService {
     @Override
     @Transactional
     public ProductoDTO crearProducto(ProductoCreacionDTO dto) {
+        return crearProducto(dto, null);
+    }
+
+    @Override
+    @Transactional
+    public ProductoDTO crearProducto(ProductoCreacionDTO dto, String propietarioId) {
+        return crearProducto(dto, propietarioId, null);
+    }
+
+    @Override
+    @Transactional
+    public ProductoDTO crearProducto(ProductoCreacionDTO dto, String propietarioId, String empresaProveedor) {
         if (dto == null) {
             throw new BadRequestException("DATOS_INVALIDOS", "Los datos del producto son obligatorios.");
         }
@@ -59,6 +72,8 @@ public class InventarioServiceImpl implements InventarioService {
                 .precio(dto.getPrecio())
                 .tipo(tipo)
                 .stockDisponible(dto.getStockDisponible())
+                .propietarioId(propietarioId)
+                .empresaProveedor(empresaProveedor)
                 .build();
 
         Producto guardado = productoRepository.save(producto);
@@ -92,6 +107,22 @@ public class InventarioServiceImpl implements InventarioService {
         return productos.stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductoDTO> listarProductosPropios(String propietarioId) {
+        return productoRepository.findByPropietarioId(propietarioId).stream()
+                .map(this::mapToDTO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean perteneceA(String id, String propietarioId) {
+        return productoRepository.findById(id)
+                .map(producto -> Objects.equals(producto.getPropietarioId(), propietarioId))
+                .orElse(false);
     }
 
     @Override
@@ -189,6 +220,7 @@ public class InventarioServiceImpl implements InventarioService {
                 .precio(p.getPrecio())
                 .tipo(p.getTipo() != null ? p.getTipo().getValor() : null)
                 .stockDisponible(p.getStockDisponible())
+                .empresaProveedor(p.getEmpresaProveedor())
                 .build();
     }
 }

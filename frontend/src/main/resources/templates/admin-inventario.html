@@ -15,7 +15,7 @@
                 <p class="eyebrow"><span class="eyebrow__dot"></span> Administración</p>
                 <h1>Inventario y merchandising</h1>
                 <p>
-                    Supervisa el catálogo del gestor de inventario: entradas, pases y productos de
+                    Supervisa el catálogo de entradas, pases y productos de
                     merchandising. Controla las unidades disponibles y detecta el stock bajo o agotado.
                 </p>
             </div>
@@ -54,8 +54,8 @@
                 <header class="panel-head">
                     <h2 id="inventory-title">Catálogo y stock</h2>
                     <p>
-                        Vista de solo lectura del inventario. Las altas y los ajustes de stock se
-                        realizan en el gestor de inventario; aquí puedes revisar la disponibilidad.
+                        Revisa todo el catálogo y retira productos cuando sea necesario. Los proveedores
+                        solo pueden modificar los artículos publicados por su propia empresa.
                     </p>
                 </header>
 
@@ -100,6 +100,7 @@
                                 <th scope="col">Descripción</th>
                                 <th scope="col">Precio</th>
                                 <th scope="col">Stock</th>
+                                <th scope="col">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -131,6 +132,11 @@
                                     <span class="badge"
                                           th:classappend="${'badge--' + @textos.claseStock(p.stockDisponible)}"
                                           th:text="${(p.stockDisponible != null ? p.stockDisponible : 0) + ' uds'}">0 uds</span>
+                                </td>
+                                <td>
+                                    <form th:action="@{/admin/inventario/{id}/eliminar(id=${p.id})}" method="post">
+                                        <button class="btn btn--danger btn--small" type="submit">Retirar</button>
+                                    </form>
                                 </td>
                             </tr>
                         </tbody>

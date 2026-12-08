@@ -5,7 +5,7 @@ const {
     statusLabel,
     statusClass,
     api,
-    getToken,
+    isLoggedIn,
     setToken,
     toast,
     openModal,
@@ -48,7 +48,8 @@ function updateStats() {
 }
 
 async function loadOrders() {
-    if (!getToken()) {
+    await Promise.resolve(window.SubsonicSessionReady);
+    if (!isLoggedIn()) {
         state.orders = [];
         showLoginPrompt();
         return;
@@ -71,7 +72,7 @@ async function loadOrders() {
         grid.innerHTML = `
             <div class="empty-state empty-state--wide empty-state--error">
                 <strong>No se pudo cargar el historial</strong>
-                <p>Comprueba que el gestor de inventario esté disponible y vuelve a intentarlo.</p>
+                <p>Comprueba tu conexión e inténtalo de nuevo más tarde.</p>
                 <button class="btn btn--ghost" type="button" id="retryOrders">Reintentar</button>
             </div>
         `;
@@ -220,7 +221,7 @@ function renderOrderDetail(order) {
         ${canCancel ? `
             <div class="order-detail__actions">
                 <button class="btn btn--ghost btn--danger btn--full" type="button" data-cancel-order="${escapeHtml(order.id)}">Solicitar cancelación del pedido</button>
-                <p>La cancelación queda registrada como solicitud. El gestor de inventario actualizará el estado del pedido y de sus entradas.</p>
+                <p>La solicitud quedará registrada y podrás consultar su estado desde esta página.</p>
             </div>
         ` : ""}
     `;
@@ -272,13 +273,6 @@ function initEvents() {
     document.querySelector("#refreshOrders").addEventListener("click", loadOrders);
     document.querySelector("#cartButton").addEventListener("click", () => {
         window.location.href = "/tienda.html";
-    });
-
-    document.querySelector("#logoutButton").addEventListener("click", () => {
-        setToken(null);
-        toast("Sesión cerrada");
-        state.orders = [];
-        showLoginPrompt();
     });
 
     initModalCloseButtons();

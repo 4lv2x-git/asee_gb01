@@ -1,5 +1,9 @@
 package com.subsonicfestival.frontend;
 
+import com.subsonicfestival.frontend.web.Sesion;
+import com.subsonicfestival.frontend.web.dto.Usuario;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 @RestController
@@ -34,14 +39,17 @@ public class GatewayController {
     private final String authUrl;
     private final String inventoryUrl;
     private final String groundsUrl;
+    private final Sesion sesion;
 
     public GatewayController(RestTemplate restTemplate,
+                             Sesion sesion,
                              @Value("${gateway.events-url}") String eventsUrl,
                              @Value("${gateway.artists-url}") String artistsUrl,
                              @Value("${gateway.auth-url}") String authUrl,
                              @Value("${gateway.inventory-url}") String inventoryUrl,
                              @Value("${gateway.grounds-url}") String groundsUrl) {
         this.restTemplate = restTemplate;
+        this.sesion = sesion;
         this.eventsUrl = eventsUrl;
         this.artistsUrl = artistsUrl;
         this.authUrl = authUrl;
@@ -98,6 +106,23 @@ public class GatewayController {
         return proxy(builder.build().encode().toUriString(), HttpMethod.GET, null, null);
     }
 
+    @GetMapping("/products/mine")
+    public ResponseEntity<?> ownProducts(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            HttpServletRequest request) {
+        Usuario usuario = usuarioAutenticado(request, authorization);
+        if (usuario == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "AUTH_REQUIRED", "message", "Inicia sesión como proveedor."));
+        }
+        if (!usuario.esProveedor()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "ROLE_REQUIRED", "message", "Esta opción es solo para proveedores."));
+        }
+        return proxy(inventoryUrl + "/inventario/productos/mios", HttpMethod.GET, null,
+                authorization(authorization, request), usuario.id(), usuario.rol());
+    }
+
     @GetMapping("/products/{id}")
     public ResponseEntity<?> product(@PathVariable("id") String id) {
         return proxy(inventoryUrl + "/inventario/productos/" + id, HttpMethod.GET, null, null);
@@ -113,76 +138,105 @@ public class GatewayController {
     @PostMapping("/grounds")
     public ResponseEntity<?> createGround(@RequestBody Object body,
                                           @RequestHeader(value = "Authorization", required = false) String authorization,
-                                          @RequestHeader(value = "X-User-Id", required = false) String userId,
-                                          @RequestHeader(value = "X-User-Role", required = false) String role) {
-        return proxy(groundsUrl + "/api/grounds", HttpMethod.POST, body, authorization, userId, role);
+                                          HttpServletRequest request) {
+        return proxyGround(groundsUrl + "/api/grounds", HttpMethod.POST, body, authorization, request);
     }
 
     @PutMapping("/grounds/{id}")
     public ResponseEntity<?> updateGround(@PathVariable("id") String id,
                                           @RequestBody Object body,
                                           @RequestHeader(value = "Authorization", required = false) String authorization,
-                                          @RequestHeader(value = "X-User-Id", required = false) String userId,
-                                          @RequestHeader(value = "X-User-Role", required = false) String role) {
-        return proxy(groundsUrl + "/api/grounds/" + id, HttpMethod.PUT, body, authorization, userId, role);
+                                          HttpServletRequest request) {
+        return proxyGround(groundsUrl + "/api/grounds/" + id, HttpMethod.PUT, body, authorization, request);
     }
 
     @DeleteMapping("/grounds/{id}")
     public ResponseEntity<?> deleteGround(@PathVariable("id") String id,
                                           @RequestHeader(value = "Authorization", required = false) String authorization,
-                                          @RequestHeader(value = "X-User-Id", required = false) String userId,
-                                          @RequestHeader(value = "X-User-Role", required = false) String role) {
-        return proxy(groundsUrl + "/api/grounds/" + id, HttpMethod.DELETE, null, authorization, userId, role);
+                                          HttpServletRequest request) {
+        return proxyGround(groundsUrl + "/api/grounds/" + id, HttpMethod.DELETE, null, authorization, request);
     }
 
     @PostMapping("/grounds/{id}/rent")
     public ResponseEntity<?> rentGround(@PathVariable("id") String id,
                                         @RequestBody Object body,
                                         @RequestHeader(value = "Authorization", required = false) String authorization,
-                                        @RequestHeader(value = "X-User-Id", required = false) String userId,
-                                        @RequestHeader(value = "X-User-Role", required = false) String role) {
-        return proxy(groundsUrl + "/api/grounds/" + id + "/alquilar", HttpMethod.POST, body, authorization, userId, role);
+                                        HttpServletRequest request) {
+        Usuario usuario = usuarioAutenticado(request, authorization);
+        Object solicitud = body;
+        if (usuario != null && body instanceof Map<?, ?> datos) {
+            Map<String, Object> datosVerificados = new LinkedHashMap<>();
+            datos.forEach((key, value) -> {
+                if (key instanceof String nombre) {
+                    datosVerificados.put(nombre, value);
+                }
+            });
+            datosVerificados.put("proveedor_id", usuario.id());
+            solicitud = datosVerificados;
+        }
+        return proxy(groundsUrl + "/api/grounds/" + id + "/alquilar", HttpMethod.POST, solicitud,
+                authorization(authorization, request),
+                usuario == null ? null : usuario.id(),
+                usuario == null ? null : usuario.rol());
     }
 
     @GetMapping("/orders")
     public ResponseEntity<?> orders(@RequestHeader(value = "Authorization", required = false) String authorization,
-                                    @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return proxy(inventoryUrl + "/pedidos", HttpMethod.GET, null, authorization, userId);
+                                    HttpServletRequest request) {
+        return proxy(inventoryUrl + "/pedidos", HttpMethod.GET, null,
+                authorization(authorization, request), userId(request, authorization));
     }
 
     @PostMapping("/orders")
     public ResponseEntity<?> createOrder(@RequestBody Object body,
                                          @RequestHeader(value = "Authorization", required = false) String authorization,
-                                         @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return proxy(inventoryUrl + "/pedidos", HttpMethod.POST, body, authorization, userId);
+                                         HttpServletRequest request) {
+        return proxy(inventoryUrl + "/pedidos", HttpMethod.POST, body,
+                authorization(authorization, request), userId(request, authorization));
     }
 
     @GetMapping("/orders/{id}")
     public ResponseEntity<?> order(@PathVariable("id") String id,
                                    @RequestHeader(value = "Authorization", required = false) String authorization,
-                                   @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return proxy(inventoryUrl + "/pedidos/" + id, HttpMethod.GET, null, authorization, userId);
+                                   HttpServletRequest request) {
+        return proxy(inventoryUrl + "/pedidos/" + id, HttpMethod.GET, null,
+                authorization(authorization, request), userId(request, authorization));
     }
 
     @PostMapping("/orders/{id}/cancel")
     public ResponseEntity<?> cancelOrder(@PathVariable("id") String id,
                                          @RequestHeader(value = "Authorization", required = false) String authorization,
-                                         @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return proxy(inventoryUrl + "/pedidos/" + id + "/cancelacion", HttpMethod.POST, null, authorization, userId);
+                                         HttpServletRequest request) {
+        return proxy(inventoryUrl + "/pedidos/" + id + "/cancelacion", HttpMethod.POST, null,
+                authorization(authorization, request), userId(request, authorization));
     }
 
     @GetMapping("/entries/{id}")
     public ResponseEntity<?> entry(@PathVariable("id") String id,
                                    @RequestHeader(value = "Authorization", required = false) String authorization,
-                                   @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return proxy(inventoryUrl + "/entradas/" + id, HttpMethod.GET, null, authorization, userId);
+                                   HttpServletRequest request) {
+        return proxy(inventoryUrl + "/entradas/" + id, HttpMethod.GET, null,
+                authorization(authorization, request), userId(request, authorization));
     }
 
     @PostMapping("/entries/{id}/cancel")
     public ResponseEntity<?> cancelEntry(@PathVariable("id") String id,
                                          @RequestHeader(value = "Authorization", required = false) String authorization,
-                                         @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return proxy(inventoryUrl + "/entradas/" + id + "/cancelacion", HttpMethod.POST, null, authorization, userId);
+                                         HttpServletRequest request) {
+        return proxy(inventoryUrl + "/entradas/" + id + "/cancelacion", HttpMethod.POST, null,
+                authorization(authorization, request), userId(request, authorization));
+    }
+
+    private ResponseEntity<?> proxyGround(
+            String url,
+            HttpMethod method,
+            Object body,
+            String requestAuthorization,
+            HttpServletRequest request) {
+        Usuario usuario = usuarioAutenticado(request, requestAuthorization);
+        return proxy(url, method, body, authorization(requestAuthorization, request),
+                usuario == null ? null : usuario.id(),
+                usuario == null ? null : usuario.rol());
     }
 
     private ResponseEntity<?> proxy(String url, HttpMethod method, Object body, String authorization) {
@@ -225,6 +279,53 @@ public class GatewayController {
                     "message", "El microservicio no esta disponible",
                     "url", url
             ));
+        }
+    }
+
+    private String authorization(String requestHeader, HttpServletRequest request) {
+        if (sesion.activa(request.getSession(false))) {
+            String token = sesion.token(request.getSession(false));
+            return token == null ? null : "Bearer " + token;
+        }
+        if (requestHeader != null && !requestHeader.isBlank()) {
+            return requestHeader;
+        }
+        return null;
+    }
+
+    private String userId(HttpServletRequest request, String requestAuthorization) {
+        Usuario usuario = usuarioAutenticado(request, requestAuthorization);
+        return usuario == null ? null : usuario.id();
+    }
+
+    private Usuario usuarioAutenticado(HttpServletRequest request, String requestAuthorization) {
+        var sesionHttp = request.getSession(false);
+        if (sesion.activa(sesionHttp)) {
+            return sesion.usuario(sesionHttp);
+        }
+        String bearer = authorization(requestAuthorization, request);
+        if (bearer == null || !bearer.startsWith("Bearer ") || bearer.length() <= 7) {
+            return null;
+        }
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.AUTHORIZATION, bearer);
+        try {
+            return restTemplate.exchange(authUrl + "/v1/usuarios/perfil",
+                    HttpMethod.GET, new HttpEntity<>(headers), Usuario.class).getBody();
+        } catch (HttpStatusCodeException exception) {
+            if (exception.getStatusCode() == HttpStatus.UNAUTHORIZED
+                    || exception.getStatusCode() == HttpStatus.FORBIDDEN) {
+                return null;
+            }
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "No se pudo validar la sesión en el servicio de usuarios",
+                    exception);
+        } catch (RestClientException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "No se pudo contactar con el servicio de usuarios",
+                    exception);
         }
     }
 }

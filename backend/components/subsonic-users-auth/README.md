@@ -31,6 +31,12 @@ Tambien puede ejecutarse manualmente:
 python scripts/seed_admin.py
 ```
 
+## Roles y registro
+
+El registro publico solo admite cuentas `cliente` y `proveedor`; no permite crear cuentas `admin` o `gestor`. Para registrar un proveedor hay que indicar `empresa` y `tipoServicio`. El nombre de la empresa tambien puede modificarse desde el perfil del proveedor.
+
+La cuenta `admin` creada por el seed es la cuenta de gestion de la aplicacion. `ADMIN_EMAIL` y `ADMIN_PASSWORD` configuran la cuenta cuando se crea por primera vez; cambiar esos valores no modifica una cuenta que ya exista.
+
 ## Lagunas del contrato documentadas
 
 Resueltas:

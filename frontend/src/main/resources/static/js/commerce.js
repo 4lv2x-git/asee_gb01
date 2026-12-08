@@ -6,6 +6,7 @@
 (function () {
     const CART_KEY = "subsonic-cart";
     const TOKEN_KEY = "subsonic-token";
+    let serverSession = null;
 
     const TYPE_LABELS = {
         entrada: "Entrada",
@@ -20,6 +21,18 @@
         VALIDA: "Válida",
         CANCELADA: "Cancelada"
     };
+
+    window.SubsonicSessionReady = window.fetch("/api/sesion", {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+        cache: "no-store"
+    })
+        .then(response => response.ok ? response.json() : null)
+        .then(session => {
+            serverSession = session && session.autenticado ? session : null;
+            return serverSession;
+        })
+        .catch(() => null);
 
     function escapeHtml(value) {
         return String(value ?? "")
@@ -97,19 +110,25 @@
 
     function currentUserId() {
         const token = getToken();
-        if (!token) return null;
+        if (!token) return serverSession?.id || null;
         const payload = decodeJwt(token);
         return payload?.sub || token;
     }
 
     function currentUser() {
         const token = getToken();
-        return token ? decodeJwt(token) : null;
+        return token ? decodeJwt(token) : serverSession
+            ? { sub: serverSession.id, rol: serverSession.rol }
+            : null;
     }
 
     function currentUserRole() {
         const role = currentUser()?.rol;
         return role ? String(role).toLowerCase() : null;
+    }
+
+    function isLoggedIn() {
+        return Boolean(getToken()) || Boolean(serverSession);
     }
 
     function authHeaders(extra = {}) {
@@ -205,8 +224,9 @@
 
     function updateAccountLink() {
         document.querySelectorAll("[data-account-link]").forEach(element => {
-            element.href = getToken() ? "/pedidos.html" : "/cuenta";
-            element.title = getToken() ? "Mis pedidos" : "Iniciar sesión";
+            if (element.classList.contains("account-link--authenticated")) return;
+            element.href = getToken() ? "/perfil" : "/cuenta";
+            element.title = getToken() ? "Mi perfil" : "Iniciar sesión";
         });
     }
 
@@ -301,6 +321,7 @@
         currentUserId,
         currentUser,
         currentUserRole,
+        isLoggedIn,
         api,
         readCart,
         writeCart,

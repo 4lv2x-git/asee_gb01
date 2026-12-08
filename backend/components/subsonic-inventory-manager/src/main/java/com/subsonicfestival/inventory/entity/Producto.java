@@ -26,6 +26,12 @@ public class Producto {
     @Column(name = "stock_disponible", nullable = false)
     private Integer stockDisponible;
 
+    @Column(name = "propietario_id", length = 100)
+    private String propietarioId;
+
+    @Column(name = "empresa_proveedor", length = 200)
+    private String empresaProveedor;
+
     public Producto() {
     }
 
@@ -90,6 +96,22 @@ public class Producto {
         this.stockDisponible = stockDisponible;
     }
 
+    public String getPropietarioId() {
+        return propietarioId;
+    }
+
+    public void setPropietarioId(String propietarioId) {
+        this.propietarioId = propietarioId;
+    }
+
+    public String getEmpresaProveedor() {
+        return empresaProveedor;
+    }
+
+    public void setEmpresaProveedor(String empresaProveedor) {
+        this.empresaProveedor = empresaProveedor;
+    }
+
     public static class ProductoBuilder {
         private String id;
         private String nombre;
@@ -97,6 +119,8 @@ public class Producto {
         private Double precio;
         private TipoProducto tipo;
         private Integer stockDisponible;
+        private String propietarioId;
+        private String empresaProveedor;
 
         public ProductoBuilder id(String id) {
             this.id = id;
@@ -128,8 +152,21 @@ public class Producto {
             return this;
         }
 
+        public ProductoBuilder propietarioId(String propietarioId) {
+            this.propietarioId = propietarioId;
+            return this;
+        }
+
+        public ProductoBuilder empresaProveedor(String empresaProveedor) {
+            this.empresaProveedor = empresaProveedor;
+            return this;
+        }
+
         public Producto build() {
-            return new Producto(id, nombre, descripcion, precio, tipo, stockDisponible);
+            Producto producto = new Producto(id, nombre, descripcion, precio, tipo, stockDisponible);
+            producto.setPropietarioId(propietarioId);
+            producto.setEmpresaProveedor(empresaProveedor);
+            return producto;
         }
     }
 }

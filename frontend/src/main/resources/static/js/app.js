@@ -47,7 +47,7 @@ async function loadFestivals() {
         const festivals = response.data || [];
         state.festivals = festivals;
         if (!festivals.length) {
-            grid.innerHTML = '<div class="empty-state"><strong>No hay festivales publicados</strong><p>Vuelve a intentarlo cuando el gestor publique el siguiente evento.</p></div>';
+            grid.innerHTML = '<div class="empty-state"><strong>No hay festivales publicados</strong><p>Los próximos eventos aparecerán aquí.</p></div>';
             renderGlobe([]);
             return;
         }
@@ -70,8 +70,8 @@ async function loadFestivals() {
     } catch (error) {
         grid.innerHTML = `
             <div class="empty-state empty-state--error">
-                <strong>No se pudo conectar con el catálogo</strong>
-                <p>Comprueba que el microservicio de festivales esté iniciado y que el puerto configurado coincida con el gateway.</p>
+                <strong>No se pudo cargar el catálogo de festivales</strong>
+                <p>Comprueba tu conexión e inténtalo de nuevo.</p>
                 <button class="btn btn--ghost" type="button" id="retryFestivals">Reintentar</button>
             </div>
         `;
@@ -142,7 +142,7 @@ async function loadGroundsPreview() {
             grid.innerHTML = `
                 <div class="empty-state empty-state--wide">
                     <strong>Aún no hay espacios publicados</strong>
-                    <p>Cuando el Gestor de Espacios publique recintos aparecerán aquí.</p>
+                    <p>Los nuevos espacios aparecerán aquí cuando estén disponibles.</p>
                 </div>
             `;
             return;
@@ -179,7 +179,7 @@ async function loadGroundsPreview() {
         grid.innerHTML = `
             <div class="empty-state empty-state--wide empty-state--error">
                 <strong>No se pudo cargar el mapa de espacios</strong>
-                <p>El Gestor de Espacios no responde. Puedes consultar el catálogo completo en la página de recintos.</p>
+                <p>Puedes consultar el catálogo completo en la página de recintos.</p>
                 <a class="btn btn--ghost" href="/recintos.html">Ir a recintos</a>
             </div>
         `;
@@ -247,7 +247,16 @@ async function renderGlobe(festivals) {
         .htmlLat(point => point.lat)
         .htmlLng(point => point.lng)
         .htmlAltitude(() => 0.08)
-        .htmlElement(pinElement);
+        .htmlElement(pinElement)
+        .pointsData(points)
+        .pointLat(point => point.lat)
+        .pointLng(point => point.lng)
+        .pointAltitude(() => 0.08)
+        .pointRadius(() => 1.2)
+        .pointColor(() => "#d8ff3e")
+        .onPointClick(point => {
+            location.href = `/festivales.html?id=${encodeURIComponent(point.id)}`;
+        });
 
     const controls = globeInstance.controls();
     controls.autoRotate = true;

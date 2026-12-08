@@ -95,6 +95,9 @@ public class AuthController {
         if ("proveedor".equals(form.getRol()) && textoVacio(form.getTipoServicio())) {
             resultado.rejectValue("tipoServicio", "obligatorio", "Indica el tipo de servicio que ofreces.");
         }
+        if ("proveedor".equals(form.getRol()) && textoVacio(form.getEmpresa())) {
+            resultado.rejectValue("empresa", "obligatorio", "Indica el nombre de tu empresa.");
+        }
         if (resultado.hasErrors()) {
             prepararFormularios(model, "registro");
             return "login";
@@ -106,6 +109,7 @@ public class AuthController {
                     form.getCorreo().trim(),
                     form.getPassword(),
                     form.getRol(),
+                    "proveedor".equals(form.getRol()) ? limpiar(form.getEmpresa()) : null,
                     "proveedor".equals(form.getRol()) ? limpiar(form.getTipoServicio()) : null,
                     "proveedor".equals(form.getRol()) ? limpiar(form.getDescripcionServicio()) : null);
             redireccion.addFlashAttribute(
@@ -252,7 +256,7 @@ public class AuthController {
             case "denegado" -> alerta(
                     model,
                     "error",
-                    "Necesitas una cuenta de administrador para acceder a esa sección.");
+                    "Tu tipo de cuenta no tiene permiso para acceder a esa sección.");
             default -> {
                 // Sin mensaje adicional.
             }

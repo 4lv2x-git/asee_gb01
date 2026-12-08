@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     spaces_timeout_seconds: float = 5.0
 
     admin_email: str = "admin@subsonicfestival.com"
-    admin_password: str = "cambia-esto-en-produccion"
+    admin_password: str = "admin"
 
     smtp_host: str | None = None
     smtp_port: int | None = None

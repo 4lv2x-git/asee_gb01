@@ -15,4 +15,6 @@ public interface ProductoRepository extends JpaRepository<Producto, String> {
     List<Producto> findByStockDisponibleGreaterThan(Integer stock);
 
     List<Producto> findByTipoAndStockDisponibleGreaterThan(TipoProducto tipo, Integer stock);
+
+    List<Producto> findByPropietarioId(String propietarioId);
 }

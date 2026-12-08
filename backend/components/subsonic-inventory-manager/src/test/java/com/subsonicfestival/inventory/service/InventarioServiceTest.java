@@ -74,6 +74,45 @@ class InventarioServiceTest {
     }
 
     @Test
+    void testCrearProductoGuardaElPropietario() {
+        when(productoRepository.save(any(Producto.class))).thenAnswer(i -> i.getArgument(0));
+        ProductoCreacionDTO dto = ProductoCreacionDTO.builder()
+                .nombre("Camiseta de proveedor")
+                .precio(25.0)
+                .tipo("merchandising")
+                .stockDisponible(12)
+                .build();
+
+        inventarioService.crearProducto(dto, "proveedor-123", "Festival Foods");
+
+        verify(productoRepository).save(argThat(producto ->
+                "proveedor-123".equals(producto.getPropietarioId())
+                        && "Festival Foods".equals(producto.getEmpresaProveedor())));
+    }
+
+    @Test
+    void testListarSoloProductosDelProveedor() {
+        productoPrueba.setPropietarioId("proveedor-123");
+        when(productoRepository.findByPropietarioId("proveedor-123"))
+                .thenReturn(List.of(productoPrueba));
+
+        List<ProductoDTO> resultado = inventarioService.listarProductosPropios("proveedor-123");
+
+        assertEquals(1, resultado.size());
+        assertEquals("prod-001", resultado.get(0).getId());
+        verify(productoRepository).findByPropietarioId("proveedor-123");
+    }
+
+    @Test
+    void testPropiedadDeProductoNoCoincideConOtroProveedor() {
+        productoPrueba.setPropietarioId("proveedor-otro");
+        when(productoRepository.findById("prod-001")).thenReturn(Optional.of(productoPrueba));
+
+        assertFalse(inventarioService.perteneceA("prod-001", "proveedor-123"));
+        assertTrue(inventarioService.perteneceA("prod-001", "proveedor-otro"));
+    }
+
+    @Test
     void testCrearProductoTipoInvalido() {
         ProductoCreacionDTO dto = ProductoCreacionDTO.builder()
                 .nombre("Producto Invalido")

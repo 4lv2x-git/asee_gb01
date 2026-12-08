@@ -34,15 +34,49 @@ async def test_register_cliente(client):
     assert "passwordHash" not in data
 
 
-async def test_register_gestor(client):
+async def test_register_gestor_rechazado(client):
     response = await register(client, rol="gestor")
-    assert response.status_code == 201
-    assert response.json()["rol"] == "gestor"
+    assert response.status_code == 422
 
 
 async def test_register_proveedor_sin_tipo(client):
-    response = await register(client, rol="proveedor")
+    response = await register(client, rol="proveedor", empresa="Festival Foods")
     assert response.status_code == 422
+
+
+async def test_register_proveedor_sin_empresa(client):
+    response = await register(client, rol="proveedor", tipoServicio="comida")
+    assert response.status_code == 422
+
+
+async def test_empresa_de_proveedor_se_actualiza_en_perfil(client):
+    registered = await register(
+        client,
+        rol="proveedor",
+        empresa="Empresa inicial",
+        tipoServicio="comida",
+    )
+    token = (await login(client)).json()["accessToken"]
+    response = await client.patch(
+        "/v1/usuarios/perfil",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"empresa": "Empresa actualizada"},
+    )
+    assert response.status_code == 200
+    assert response.json()["empresa"] == "Empresa actualizada"
+    user = await User.get(registered.json()["id"])
+    assert user.empresa == "Empresa actualizada"
+
+
+async def test_cliente_no_puede_editar_empresa(client):
+    await register(client)
+    token = (await login(client)).json()["accessToken"]
+    response = await client.patch(
+        "/v1/usuarios/perfil",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"empresa": "Empresa no autorizada"},
+    )
+    assert response.status_code == 403
 
 
 async def test_register_admin_rechazado(client):
@@ -108,11 +142,16 @@ async def test_verify_email_expirado(client):
     assert response.status_code == 400
 
 
-@pytest.mark.parametrize("rol,extra", [("cliente", {}), ("proveedor", {"tipoServicio": "sonido"})])
+@pytest.mark.parametrize(
+    "rol,extra",
+    [("cliente", {}), ("proveedor", {"tipoServicio": "sonido", "empresa": "Sonido Festival"})],
+)
 async def test_direccion_se_guarda_y_devuelve_en_perfil(client, rol, extra):
     response = await register(client, rol=rol, **extra)
     assert response.status_code == 201
     assert response.json()["direccion"] is None
+    if rol == "proveedor":
+        assert response.json()["empresa"] == "Sonido Festival"
     token = (await login(client)).json()["accessToken"]
     headers = {"Authorization": f"Bearer {token}"}
     direccion = "Calle Mayor 10, Madrid"

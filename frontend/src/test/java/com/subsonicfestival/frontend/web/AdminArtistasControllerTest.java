@@ -2,14 +2,19 @@ package com.subsonicfestival.frontend.web;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient;
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.ArtistDetail;
+import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.ArtistRegistration;
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.ArtistSummary;
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.SocialLinks;
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.Song;
@@ -98,5 +103,22 @@ class AdminArtistasControllerTest {
                 .andExpect(view().name("admin-artistas"))
                 .andExpect(content().string(containsString("No se han podido cargar los artistas.")))
                 .andExpect(content().string(containsString("0 artistas registrados")));
+    }
+
+    @Test
+    void gestorCanPublishAnArtist() throws Exception {
+        when(apiClient.createArtist(eq("token"), any(ArtistRegistration.class)))
+                .thenReturn(new ArtistDetail(
+                        "artist-new", "Artista nuevo", null, "Biografía suficientemente extensa",
+                        new SocialLinks(null, null, null), List.of(), List.of()));
+
+        mockMvc.perform(post("/admin/artistas")
+                        .session(adminSession())
+                        .param("nombre", "Artista nuevo")
+                        .param("biografia", "Biografía suficientemente extensa"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(view().name("redirect:/admin/artistas"));
+
+        verify(apiClient).createArtist(eq("token"), any(ArtistRegistration.class));
     }
 }

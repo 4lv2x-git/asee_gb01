@@ -22,6 +22,7 @@ from src.database import connect, get_database
 from src.repositories import ArtistRepository, ArticleRepository
 from src.schemas import (
     ArticleDetail,
+    ArticleRegistration,
     ArticleSummary,
     ArtistBatchRequest,
     ArtistDetail,
@@ -131,7 +132,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 roles = roles.split()
             elif not isinstance(roles, list):
                 roles = []
-            if role not in roles and role not in scopes:
+            user_role = claims.get("rol")
+            has_role = role in roles or role in scopes or user_role == role
+            if role == "admin" and user_role in {"admin", "gestor"}:
+                has_role = True
+            if not has_role:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail=f"Required role: {role}",
@@ -261,6 +266,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if article is None:
             raise HTTPException(status_code=404, detail="Article not found")
         return article
+
+    @app.post(
+        "/v1/blog/admin",
+        response_model=ArticleDetail,
+        status_code=status.HTTP_201_CREATED,
+        tags=["Blog"],
+        dependencies=[Depends(require_role("admin"))],
+    )
+    def create_article(
+        payload: ArticleRegistration,
+        service: Annotated[BlogService, Depends(blog)],
+    ) -> ArticleDetail:
+        return service.create_article(payload)
+
+    @app.delete(
+        "/v1/blog/admin/{articulo_id}",
+        status_code=status.HTTP_204_NO_CONTENT,
+        tags=["Blog"],
+        dependencies=[Depends(require_role("admin"))],
+    )
+    def delete_article(
+        articulo_id: str,
+        service: Annotated[BlogService, Depends(blog)],
+    ) -> Response:
+        if not service.delete_article(articulo_id):
+            raise HTTPException(status_code=404, detail="Article not found")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     return app
 

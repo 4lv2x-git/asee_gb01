@@ -15,9 +15,8 @@
                 <p class="eyebrow"><span class="eyebrow__dot"></span> Administración</p>
                 <h1>Eventos y festivales</h1>
                 <p>
-                    Consulta los festivales creados en <span class="mono">service-festivals</span>,
-                    revisa sus fechas, ubicaciones y aforo, y detecta los que siguen en borrador o
-                    han sido cancelados.
+                    Crea festivales con ubicación geográfica para mostrarlos en el mapa y gestiona
+                    el estado de los eventos publicados.
                 </p>
             </div>
             <div class="page-head__actions">
@@ -53,13 +52,81 @@
 
             <section class="panel admin-users" id="eventos" aria-labelledby="events-title">
                 <header class="panel-head">
-                    <h2 id="events-title">Festivales registrados</h2>
-                    <p>
-                        Listado de solo lectura. La creación y edición de eventos se gestiona en el
-                        servicio de festivales; aquí puedes supervisar el estado del cartel.
-                    </p>
+                    <h2 id="events-title">Crear festival</h2>
+                    <p>La ubicación y las coordenadas determinan dónde aparece el marcador en el mapa.</p>
                 </header>
 
+                <form th:action="@{/admin/eventos}" th:object="${eventoForm}" method="post" class="account-form">
+                    <div class="form-grid">
+                        <div class="field form-grid__full">
+                            <label for="event-name">Nombre</label>
+                            <input id="event-name" type="text" th:field="*{nombre}" required>
+                            <p class="field__error" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}"></p>
+                        </div>
+                        <div class="field form-grid__full">
+                            <label for="event-description">Descripción</label>
+                            <textarea id="event-description" th:field="*{descripcion}" rows="3"></textarea>
+                        </div>
+                        <div class="field">
+                            <label for="event-start">Fecha de inicio</label>
+                            <input id="event-start" type="datetime-local" th:field="*{fechaInicio}" required>
+                            <p class="field__error" th:if="${#fields.hasErrors('fechaInicio')}" th:errors="*{fechaInicio}"></p>
+                        </div>
+                        <div class="field">
+                            <label for="event-end">Fecha de fin</label>
+                            <input id="event-end" type="datetime-local" th:field="*{fechaFin}" required>
+                            <p class="field__error" th:if="${#fields.hasErrors('fechaFin')}" th:errors="*{fechaFin}"></p>
+                        </div>
+                        <div class="field">
+                            <label for="event-venue">Recinto</label>
+                            <input id="event-venue" type="text" th:field="*{nombreUbicacion}">
+                        </div>
+                        <div class="field">
+                            <label for="event-address">Dirección</label>
+                            <input id="event-address" type="text" th:field="*{direccion}">
+                        </div>
+                        <div class="field">
+                            <label for="event-city">Ciudad</label>
+                            <input id="event-city" type="text" th:field="*{ciudad}">
+                        </div>
+                        <div class="field">
+                            <label for="event-country">País</label>
+                            <input id="event-country" type="text" th:field="*{pais}">
+                        </div>
+                        <div class="field">
+                            <label for="event-latitude">Latitud</label>
+                            <input id="event-latitude" type="number" step="any" min="-90" max="90" th:field="*{latitud}">
+                        </div>
+                        <div class="field">
+                            <label for="event-longitude">Longitud</label>
+                            <input id="event-longitude" type="number" step="any" min="-180" max="180" th:field="*{longitud}">
+                        </div>
+                        <div class="field">
+                            <label for="event-capacity">Aforo</label>
+                            <input id="event-capacity" type="number" min="1" th:field="*{aforo}">
+                            <p class="field__error" th:if="${#fields.hasErrors('aforo')}" th:errors="*{aforo}"></p>
+                        </div>
+                        <div class="field">
+                            <label for="event-image">Imagen (URL)</label>
+                            <input id="event-image" type="url" th:field="*{imagenUrl}">
+                        </div>
+                        <div class="field">
+                            <label for="event-state">Estado inicial</label>
+                            <select id="event-state" th:field="*{estado}">
+                                <option value="borrador">Borrador</option>
+                                <option value="publicado">Publicado</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn--primary" type="submit">Crear festival</button>
+                    </div>
+                </form>
+
+                <header class="panel-head">
+                    <h2>Festivales registrados</h2>
+                    <p>Actualiza el estado de publicación o elimina un festival del catálogo.</p>
+                </header>
                 <form class="table-toolbar" th:action="@{/admin/eventos}" method="get" role="search">
                     <div class="field">
                         <label for="event-search">Buscar</label>
@@ -92,6 +159,7 @@
                                 <th scope="col">Fechas</th>
                                 <th scope="col">Aforo</th>
                                 <th scope="col">Estado</th>
+                                <th scope="col"><span class="sr-only">Acciones</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -126,6 +194,23 @@
                                     <span class="badge"
                                           th:classappend="${'badge--' + @textos.claseEstadoEvento(e.estado)}"
                                           th:text="${@textos.estadoEvento(e.estado)}">Publicado</span>
+                                </td>
+                                <td>
+                                    <div class="row-actions">
+                                        <form th:action="@{/admin/eventos/{id}/estado(id=${e.id})}" method="post">
+                                            <select name="estado" aria-label="Cambiar estado del festival">
+                                                <option value="borrador" th:selected="${e.estado == 'borrador'}">Borrador</option>
+                                                <option value="publicado" th:selected="${e.estado == 'publicado'}">Publicado</option>
+                                                <option value="cancelado" th:selected="${e.estado == 'cancelado'}">Cancelado</option>
+                                                <option value="finalizado" th:selected="${e.estado == 'finalizado'}">Finalizado</option>
+                                            </select>
+                                            <button class="btn btn--table" type="submit">Guardar</button>
+                                        </form>
+                                        <form th:action="@{/admin/eventos/{id}/eliminar(id=${e.id})}" method="post"
+                                              onsubmit="return confirm('¿Eliminar este festival y sus datos asociados?');">
+                                            <button class="btn btn--table btn--danger" type="submit">Eliminar</button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         </tbody>

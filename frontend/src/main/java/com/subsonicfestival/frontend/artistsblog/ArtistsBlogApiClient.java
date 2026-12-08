@@ -52,6 +52,56 @@ public class ArtistsBlogApiClient {
         return get("/v1/blog/{articleId}", ArticleDetail.class, true, articleId);
     }
 
+    public ArticleDetail createArticle(String token, ArticleRegistration article) {
+        try {
+            return restClient.post()
+                    .uri("/v1/blog/admin")
+                    .headers(headers -> headers.setBearerAuth(token))
+                    .body(article)
+                    .retrieve()
+                    .body(ArticleDetail.class);
+        } catch (RestClientException exception) {
+            throw new ArtistsBlogApiException(exception);
+        }
+    }
+
+    public ArtistDetail createArtist(String token, ArtistRegistration artist) {
+        try {
+            return restClient.post()
+                    .uri("/v1/artistas/admin")
+                    .headers(headers -> headers.setBearerAuth(token))
+                    .body(artist)
+                    .retrieve()
+                    .body(ArtistDetail.class);
+        } catch (RestClientException exception) {
+            throw new ArtistsBlogApiException(exception);
+        }
+    }
+
+    public void deleteArticle(String token, String articleId) {
+        try {
+            restClient.delete()
+                    .uri("/v1/blog/admin/{articleId}", articleId)
+                    .headers(headers -> headers.setBearerAuth(token))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException exception) {
+            throw new ArtistsBlogApiException(exception);
+        }
+    }
+
+    public void deleteArtist(String token, String artistId) {
+        try {
+            restClient.delete()
+                    .uri("/v1/artistas/admin/{artistId}", artistId)
+                    .headers(headers -> headers.setBearerAuth(token))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException exception) {
+            throw new ArtistsBlogApiException(exception);
+        }
+    }
+
     private <T> T get(
             String path,
             Class<T> responseType,
@@ -133,4 +183,18 @@ public class ArtistsBlogApiClient {
             String autor,
             String fechaPublicacion,
             String contenido) {}
+
+    public record ArticleRegistration(
+            String titulo,
+            String resumen,
+            String imagen,
+            String autor,
+            String contenido) {}
+
+    public record ArtistRegistration(
+            String nombre,
+            String biografia,
+            String imagen,
+            SocialLinks redesSociales,
+            List<String> eventosVinculados) {}
 }

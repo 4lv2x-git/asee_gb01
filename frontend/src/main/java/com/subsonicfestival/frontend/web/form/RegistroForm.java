@@ -27,6 +27,9 @@ public class RegistroForm {
     @Pattern(regexp = "cliente|proveedor", message = "Selecciona un tipo de cuenta válido.")
     private String rol = "cliente";
 
+    @Size(max = 200, message = "El nombre de la empresa no puede superar los 200 caracteres.")
+    private String empresa;
+
     private String tipoServicio;
 
     private String descripcionServicio;
@@ -73,6 +76,14 @@ public class RegistroForm {
 
     public String getTipoServicio() {
         return tipoServicio;
+    }
+
+    public String getEmpresa() {
+        return empresa;
+    }
+
+    public void setEmpresa(String empresa) {
+        this.empresa = empresa;
     }
 
     public void setTipoServicio(String tipoServicio) {

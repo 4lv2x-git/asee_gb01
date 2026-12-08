@@ -73,8 +73,8 @@ async function loadFestivals(query = "") {
     } catch (error) {
         grid.innerHTML = `
             <div class="empty-state empty-state--wide empty-state--error">
-                <strong>No se pudo conectar con el gestor de festivales</strong>
-                <p>Comprueba que Docker esté iniciado y que la API de festivales responda en el puerto 8000.</p>
+                <strong>No se pudo cargar el catálogo de festivales</strong>
+                <p>Comprueba tu conexión e inténtalo de nuevo.</p>
             </div>
         `;
     }
@@ -83,16 +83,18 @@ async function loadFestivals(query = "") {
 async function openFestival(id) {
     detail.hidden = true;
     try {
-        const [festivalResponse, passesResponse, scheduleResponse] = await Promise.all([
+        const [festivalResponse, passesResponse, scheduleResponse, sessionResponse] = await Promise.all([
             fetch(`/api/gateway/events/${id}`),
             fetch(`/api/gateway/events/${id}/passes`),
-            fetch(`/api/gateway/events/${id}/schedule`)
+            fetch(`/api/gateway/events/${id}/schedule`),
+            fetch("/api/sesion", { credentials: "same-origin", cache: "no-store" })
         ]);
         if (!festivalResponse.ok) throw new Error("Festival no encontrado");
-        const [festival, passes, schedule] = await Promise.all([
+        const [festival, passes, schedule, session] = await Promise.all([
             festivalResponse.json(),
             passesResponse.json(),
-            scheduleResponse.ok ? scheduleResponse.json() : { data: [] }
+            scheduleResponse.ok ? scheduleResponse.json() : { data: [] },
+            sessionResponse.ok ? sessionResponse.json() : null
         ]);
 
         detail.hidden = false;
@@ -110,12 +112,26 @@ async function openFestival(id) {
         `;
 
         const groundsLink = document.querySelector("#festivalGroundsLink");
-        if (groundsLink) {
+        const groundsCta = document.querySelector("#festivalGroundsCta");
+        const role = session && session.autenticado ? session.rol : null;
+        const isProvider = role === "proveedor";
+        const isManager = role === "admin" || role === "gestor";
+        if (groundsCta) groundsCta.hidden = !isProvider && !isManager;
+        if (groundsLink && isManager) {
+            groundsLink.href = `/recintos.html?evento=${encodeURIComponent(festival.id)}`;
+            groundsLink.textContent = "Gestionar espacios";
+        } else if (groundsLink) {
             groundsLink.href = `/recintos.html?evento=${encodeURIComponent(festival.id)}`;
         }
 
-        document.querySelector("#festivalPasses").innerHTML =
-            (passes.data || []).map((pass, index) => `
+        document.querySelector("#festivalPasses").innerHTML = isProvider || isManager
+            ? `<div class="empty-state empty-state--wide">
+                    <strong>${isProvider ? "Reserva un espacio para tu empresa" : "Panel de gestión"}</strong>
+                    <p>${isProvider
+                        ? "Como proveedor puedes reservar un recinto; la compra de entradas está disponible para clientes."
+                        : "La compra de entradas corresponde a las cuentas de cliente."}</p>
+               </div>`
+            : (passes.data || []).map((pass, index) => `
                 <article class="ticket pass-card ${index === 0 ? "pass-card--selected" : ""}">
                     <div class="ticket__top">
                         <span>${escapeHtml(pass.tipo || "Pase")}</span>
@@ -138,13 +154,13 @@ async function openFestival(id) {
                 </article>
             `).join("") || '<div class="empty-state empty-state--wide">No hay pases disponibles.</div>';
 
-        document.querySelectorAll("[data-pass-plus]").forEach(button => {
+        document.querySelectorAll("#festivalPasses [data-pass-plus]").forEach(button => {
             button.addEventListener("click", () => {
                 const quantity = document.querySelector(`[data-pass-quantity="${button.dataset.passPlus}"]`);
                 quantity.textContent = String(Math.min(10, Number(quantity.textContent) + 1));
             });
         });
-        document.querySelectorAll("[data-pass-minus]").forEach(button => {
+        document.querySelectorAll("#festivalPasses [data-pass-minus]").forEach(button => {
             button.addEventListener("click", () => {
                 const quantity = document.querySelector(`[data-pass-minus="${button.dataset.passMinus}"]`)
                     .closest(".pass-card")
@@ -152,7 +168,7 @@ async function openFestival(id) {
                 quantity.textContent = String(Math.max(1, Number(quantity.textContent) - 1));
             });
         });
-        document.querySelectorAll("[data-pass]").forEach(button => {
+        document.querySelectorAll("#festivalPasses [data-pass]").forEach(button => {
             button.addEventListener("click", () => addToCart({
                 passId: button.dataset.pass,
                 eventId: id,
