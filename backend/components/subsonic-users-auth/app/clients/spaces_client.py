@@ -5,7 +5,20 @@ from app.core.exceptions import BadGatewayError
 
 
 class SpacesClient:
+    """Cliente HTTP del servicio de espacios para consultas de proveedores."""
+
     async def get_espacios_by_proveedor(self, proveedor_id: str) -> list[dict]:
+        """Obtiene los espacios relacionados con un proveedor.
+
+        Args:
+            proveedor_id: Identificador de la cuenta proveedora.
+
+        Returns:
+            Espacios que devuelve el servicio remoto normalizados como lista.
+
+        Raises:
+            BadGatewayError: Si el servicio remoto no responde correctamente.
+        """
         settings = get_settings()
         url = f"{settings.spaces_service_url}/interno/proveedores/{proveedor_id}/espacios"
         try:
@@ -19,9 +32,20 @@ class SpacesClient:
 
 
 class FakeSpacesClient:
+    """Doble de prueba que registra la consulta sin realizar llamadas HTTP."""
+
     def __init__(self):
+        """Inicializa el registro de la última consulta recibida."""
         self.called_with: str | None = None
 
     async def get_espacios_by_proveedor(self, proveedor_id: str) -> list[dict]:
+        """Registra el proveedor consultado y devuelve una respuesta vacía.
+
+        Args:
+            proveedor_id: Identificador de proveedor usado por la prueba.
+
+        Returns:
+            Lista vacía de espacios.
+        """
         self.called_with = proveedor_id
         return []

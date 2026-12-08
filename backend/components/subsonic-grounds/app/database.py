@@ -1,3 +1,5 @@
+"""Configuración del motor SQLAlchemy y sesiones por petición."""
+
 import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
@@ -13,6 +15,11 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 def get_db():
+    """Proporciona una sesión de base de datos y la cierra al finalizar.
+
+    Yields:
+        Sesión SQLAlchemy ligada al motor configurado.
+    """
     db = SessionLocal()
     try:
         yield db

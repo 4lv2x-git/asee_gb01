@@ -15,12 +15,21 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 
+/**
+ * Valida tokens con el servicio de usuarios y extrae el contexto del solicitante.
+ */
 @Component
 public class UserContextHelper {
 
     private final RestTemplate restTemplate;
     private final String authServiceUrl;
 
+    /**
+     * Configura el cliente HTTP y normaliza la URL base del servicio de usuarios.
+     *
+     * @param builder constructor de clientes HTTP de Spring
+     * @param authServiceUrl URL base del microservicio de autenticacion
+     */
     public UserContextHelper(
             RestTemplateBuilder builder,
             @Value("${users-auth.url:http://localhost:8000}") String authServiceUrl) {
@@ -30,6 +39,15 @@ public class UserContextHelper {
                 : authServiceUrl;
     }
 
+    /**
+     * Valida el token Bearer consultando el perfil en el servicio de usuarios.
+     *
+     * @param request solicitud HTTP que contiene el encabezado Authorization
+     * @return identificador, rol y empresa de la cuenta autenticada
+     * @throws UnauthorizedException si falta el token o no es valido
+     * @throws ForbiddenException si la cuenta esta suspendida o no tiene acceso
+     * @throws ServicioNoDisponibleException si el servicio remoto no puede validar la sesion
+     */
     public UsuarioAutenticado obtenerContextoAutenticado(HttpServletRequest request) {
         String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (authHeader == null || !authHeader.startsWith("Bearer ") || authHeader.length() <= 7) {
@@ -64,10 +82,24 @@ public class UserContextHelper {
         }
     }
 
+    /**
+     * Obtiene la operación de usuario autenticado.
+     *
+     * @param request solicitud HTTP asociada a la operación.
+     *
+     * @return texto resultante de la operación.
+     */
     public String obtenerUsuarioAutenticado(HttpServletRequest request) {
         return obtenerContextoAutenticado(request).id();
     }
 
+    /**
+     * Intenta obtener la identidad y usa el valor predeterminado solo sin autenticacion.
+     *
+     * @param request solicitud HTTP que puede incluir un token Bearer
+     * @param fallbackDefault identificador alternativo cuando no hay autenticacion
+     * @return identificador validado o identificador alternativo
+     */
     public String obtenerUsuarioOpcional(HttpServletRequest request, String fallbackDefault) {
         try {
             return obtenerUsuarioAutenticado(request);
@@ -76,12 +108,29 @@ public class UserContextHelper {
         }
     }
 
+    /**
+     * Identidad y permisos del usuario autenticado en una solicitud.
+     *
+     * @param id identificador de usuarioautenticado.
+     * @param rol rol de usuario.
+     * @param empresa empresa proveedora.
+     */
     public record UsuarioAutenticado(String id, String rol, String empresa) {
 
+        /**
+         * Indica si el contexto pertenece a una cuenta proveedora.
+         *
+         * @return {@code true} cuando el rol es proveedor
+         */
         public boolean esProveedor() {
             return "proveedor".equals(rol);
         }
 
+        /**
+         * Indica si el contexto pertenece a una cuenta de gestion.
+         *
+         * @return {@code true} para los roles admin o gestor
+         */
         public boolean esGestor() {
             return "admin".equals(rol) || "gestor".equals(rol);
         }

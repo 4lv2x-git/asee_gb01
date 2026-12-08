@@ -18,17 +18,33 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+/**
+ * Controlador web de AdminBlog.
+ */
 @Controller
 public class AdminBlogController {
 
     private final ArtistsBlogApiClient client;
     private final Sesion sesion;
 
+    /**
+     * Crea una instancia de {@code AdminBlogController} con los valores especificados.
+     *
+     * @param client cliente que realiza la comunicación con el servicio.
+     * @param sesion sesión asociada al usuario.
+     */
     public AdminBlogController(ArtistsBlogApiClient client, Sesion sesion) {
         this.client = client;
         this.sesion = sesion;
     }
 
+    /**
+     * Prepara la vista del panel con los datos y filtros disponibles.
+     *
+     * @param model modelo de vista que recibirá los datos.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @GetMapping("/admin/blog")
     public String panel(Model model) {
         model.addAttribute("articulos", cargarArticulos(model));
@@ -36,6 +52,17 @@ public class AdminBlogController {
         return "admin-blog";
     }
 
+    /**
+     * Ejecuta la operación de la gestión del blog solicitada.
+     *
+     * @param form Datos validados enviados desde el formulario web.
+     * @param resultado resultado de validación del formulario.
+     * @param request solicitud HTTP asociada a la operación.
+     * @param model modelo de vista que recibirá los datos.
+     * @param redireccion Atributos temporales que Spring conservar? al completar la redirecci?n.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @PostMapping("/admin/blog")
     public String publicar(
             @Valid @ModelAttribute("blogForm") AdminBlogForm form,
@@ -55,7 +82,7 @@ public class AdminBlogController {
                     new ArticleRegistration(
                             form.getTitulo().trim(),
                             form.getResumen().trim(),
-                            limpiar(form.getImagen()),
+                            TextoFormulario.limpiar(form.getImagen()),
                             usuario.nombre(),
                             form.getContenido().trim()));
             redireccion.addFlashAttribute("exito", "Artículo publicado correctamente.");
@@ -65,6 +92,15 @@ public class AdminBlogController {
         return "redirect:/admin/blog";
     }
 
+    /**
+     * Ejecuta la operación de la gestión del blog solicitada.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param request solicitud HTTP asociada a la operación.
+     * @param redireccion Atributos temporales que Spring conservar? al completar la redirecci?n.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @PostMapping("/admin/blog/{id}/eliminar")
     public String eliminar(
             @PathVariable String id,
@@ -79,6 +115,13 @@ public class AdminBlogController {
         return "redirect:/admin/blog";
     }
 
+    /**
+     * Carga los artículos del blog para mostrarlos en la página.
+     *
+     * @param model modelo de vista que recibirá los datos.
+     *
+     * @return elementos que cumplen los criterios de consulta.
+     */
     private List<ArticleSummary> cargarArticulos(Model model) {
         try {
             List<ArticleSummary> articulos = client.listArticles(0, 100);
@@ -91,7 +134,4 @@ public class AdminBlogController {
         }
     }
 
-    private static String limpiar(String valor) {
-        return valor == null || valor.isBlank() ? null : valor.trim();
-    }
 }

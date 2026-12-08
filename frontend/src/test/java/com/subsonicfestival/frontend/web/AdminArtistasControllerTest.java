@@ -30,6 +30,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
+/**
+ * Pruebas automatizadas de administración artistas controlador.
+ */
 @WebMvcTest(AdminArtistasController.class)
 @Import({Sesion.class, Textos.class})
 class AdminArtistasControllerTest {
@@ -43,6 +46,11 @@ class AdminArtistasControllerTest {
     @MockBean
     private ArtistsBlogApiClient apiClient;
 
+    /**
+     * administración la operación de sesión.
+     *
+     * @return resultado de la operación de la gestión de artistas.
+     */
     private MockHttpSession adminSession() {
         MockHttpSession httpSession = new MockHttpSession();
         sesion.iniciar(
@@ -53,6 +61,11 @@ class AdminArtistasControllerTest {
         return httpSession;
     }
 
+    /**
+     * panel la operación de lista artistas y destaca the activo módulo.
+     *
+     * @throws Exception si la operación no puede completarse correctamente.
+     */
     @Test
     void panelListsArtistsAndHighlightsTheActiveModule() throws Exception {
         when(apiClient.listArtists()).thenReturn(List.of(
@@ -80,6 +93,11 @@ class AdminArtistasControllerTest {
                 .andExpect(content().string(containsString("2 artistas registrados")));
     }
 
+    /**
+     * panel la operación de filtros artistas on the server.
+     *
+     * @throws Exception si la operación no puede completarse correctamente.
+     */
     @Test
     void panelFiltersArtistsOnTheServer() throws Exception {
         when(apiClient.listArtists()).thenReturn(List.of(
@@ -93,6 +111,11 @@ class AdminArtistasControllerTest {
                 .andExpect(content().string(containsString("Mostrando 1 de 2 artistas.")));
     }
 
+    /**
+     * panel la operación de muestra an no disponible estado when the servicio falla.
+     *
+     * @throws Exception si la operación no puede completarse correctamente.
+     */
     @Test
     void panelShowsAnUnavailableStateWhenTheServiceFails() throws Exception {
         when(apiClient.listArtists())
@@ -105,6 +128,11 @@ class AdminArtistasControllerTest {
                 .andExpect(content().string(containsString("0 artistas registrados")));
     }
 
+    /**
+     * Gestiona la operación de puede publicar an artista.
+     *
+     * @throws Exception si la operación no puede completarse correctamente.
+     */
     @Test
     void gestorCanPublishAnArtist() throws Exception {
         when(apiClient.createArtist(eq("token"), any(ArtistRegistration.class)))

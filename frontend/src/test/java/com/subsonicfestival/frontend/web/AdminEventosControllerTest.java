@@ -24,6 +24,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
+/**
+ * Pruebas MVC de los permisos y validaciones del panel de administración de festivales.
+ */
 @WebMvcTest(AdminEventosController.class)
 @Import({Sesion.class, Textos.class})
 class AdminEventosControllerTest {
@@ -37,6 +40,11 @@ class AdminEventosControllerTest {
     @MockBean
     private EventosClient eventosClient;
 
+    /**
+     * Crea una sesión HTTP autenticada con el rol de gestor para las peticiones del test.
+     *
+     * @return sesión preparada con un usuario gestor y un token válido
+     */
     private MockHttpSession gestorSession() {
         MockHttpSession httpSession = new MockHttpSession();
         sesion.iniciar(
@@ -47,6 +55,11 @@ class AdminEventosControllerTest {
         return httpSession;
     }
 
+    /**
+     * Comprueba que un gestor puede abrir el panel y consultar festivales.
+     *
+     * @throws Exception si MockMvc no puede ejecutar la petición simulada
+     */
     @Test
     void gestorCanAccessFestivalManagement() throws Exception {
         when(eventosClient.listar()).thenReturn(List.of(
@@ -62,6 +75,11 @@ class AdminEventosControllerTest {
                         containsString("action=\"/logout\""))));
     }
 
+    /**
+     * Comprueba que un gestor puede crear un festival con coordenadas geográficas.
+     *
+     * @throws Exception si MockMvc no puede ejecutar la petición simulada
+     */
     @Test
     void gestorCanCreateFestivalWithCoordinates() throws Exception {
         when(eventosClient.crear(eq("token"), any(EventoCreacion.class))).thenReturn(null);
@@ -82,6 +100,11 @@ class AdminEventosControllerTest {
         verify(eventosClient).crear(eq("token"), any(EventoCreacion.class));
     }
 
+    /**
+     * Comprueba que se rechaza un festival cuya fecha de fin precede a la de inicio.
+     *
+     * @throws Exception si MockMvc no puede ejecutar la petición simulada
+     */
     @Test
     void festivalEndMustNotPrecedeStart() throws Exception {
         mockMvc.perform(post("/admin/eventos")

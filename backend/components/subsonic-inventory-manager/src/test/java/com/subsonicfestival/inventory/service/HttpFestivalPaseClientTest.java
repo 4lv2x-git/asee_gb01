@@ -22,11 +22,17 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+/**
+ * Pruebas del cliente HTTP que consulta y actualiza la disponibilidad de pases.
+ */
 class HttpFestivalPaseClientTest {
 
     private MockRestServiceServer server;
     private HttpFestivalPaseClient client;
 
+    /**
+     * Inicializa el servidor simulado y el cliente que se utilizarán en las pruebas.
+     */
     @BeforeEach
     void setUp() {
         RestTemplate restTemplate = new RestTemplate();
@@ -34,6 +40,9 @@ class HttpFestivalPaseClientTest {
         client = new HttpFestivalPaseClient(restTemplate, "http://festivals/");
     }
 
+    /**
+     * Gestiona la operación de pase y reduce su festival stock.
+     */
     @Test
     void loadsPassAndDecrementsItsFestivalStock() {
         server.expect(requestTo("http://festivals/eventos/1/pases/2/disponibilidad?cantidad=2"))
@@ -60,6 +69,9 @@ class HttpFestivalPaseClientTest {
         server.verify();
     }
 
+    /**
+     * Gestiona la operación de no disponible pase before loading su detalles.
+     */
     @Test
     void rejectsUnavailablePassBeforeLoadingItsDetails() {
         server.expect(requestTo("http://festivals/eventos/1/pases/2/disponibilidad?cantidad=3"))
@@ -74,6 +86,11 @@ class HttpFestivalPaseClientTest {
         server.verify();
     }
 
+    /**
+     * producción la operación de cliente puede enviar PATCH solicitudes.
+     *
+     * @throws IOException si la operación no puede completarse correctamente.
+     */
     @Test
     void productionClientCanSendPatchRequests() throws IOException {
         HttpServer festivalServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

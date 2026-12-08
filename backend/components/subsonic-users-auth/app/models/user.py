@@ -1,17 +1,15 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 from beanie import Document
 from pydantic import Field
 
+from app.core.clock import utc_now
 from app.models.enums import Estado, Rol
 
 
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 class User(Document):
+    """Documento Beanie persistido para una cuenta de la plataforma."""
     nombre: str
     correo: str
     correo_normalizado: str
@@ -28,4 +26,6 @@ class User(Document):
     updated_at: datetime = Field(default_factory=utc_now)
 
     class Settings:
+        """Configuración de la colección MongoDB asociada al modelo."""
+
         name = "usuarios"

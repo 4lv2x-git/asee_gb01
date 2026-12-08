@@ -6,6 +6,7 @@ from app.repositories.user_repository import UserRepository
 
 
 async def make_user(correo: str, rol: Rol):
+    """Crea y persiste un usuario de prueba con el rol indicado."""
     return await UserRepository().create(
         nombre=rol.value,
         correo=correo,
@@ -16,11 +17,13 @@ async def make_user(correo: str, rol: Rol):
 
 
 async def token_for(client, correo):
+    """Inicia sesión y devuelve el JWT asociado a un correo."""
     response = await client.post("/v1/auth/login", json={"correo": correo, "password": "password123"})
     return response.json()["accessToken"]
 
 
 async def test_perfil_get_patch(client):
+    """Verifica consulta y actualización de perfil autenticado."""
     await make_user("cliente@example.com", Rol.CLIENTE)
     token = await token_for(client, "cliente@example.com")
     headers = {"Authorization": f"Bearer {token}"}
@@ -31,6 +34,7 @@ async def test_perfil_get_patch(client):
 
 
 async def test_admin_get_lista(client):
+    """Comprueba que el administrador puede recuperar el listado de usuarios."""
     await make_user("cliente@example.com", Rol.CLIENTE)
     await make_user("admin@example.com", Rol.ADMIN)
     cliente_token = await token_for(client, "cliente@example.com")
@@ -40,6 +44,7 @@ async def test_admin_get_lista(client):
 
 
 async def test_admin_suspende_invalida_token(client):
+    """Verifica que suspender una cuenta invalida su token ya emitido."""
     user = await make_user("cliente@example.com", Rol.CLIENTE)
     await make_user("admin@example.com", Rol.ADMIN)
     user_token = await token_for(client, "cliente@example.com")
@@ -54,6 +59,7 @@ async def test_admin_suspende_invalida_token(client):
 
 
 async def test_admin_password_reset(client):
+    """Comprueba que el administrador puede restablecer la contraseña de una cuenta."""
     user = await make_user("cliente@example.com", Rol.CLIENTE)
     await make_user("admin@example.com", Rol.ADMIN)
     admin_token = await token_for(client, "admin@example.com")
@@ -67,12 +73,14 @@ async def test_admin_password_reset(client):
 
 
 async def test_verify_rol_interno_sin_key(client):
+    """Rechaza la verificación interna de rol cuando falta la clave compartida."""
     user = await make_user("cliente@example.com", Rol.CLIENTE)
     response = await client.get(f"/v1/usuarios/{user.id}/verificar-rol?rolEsperado=cliente")
     assert response.status_code == 403
 
 
 async def test_historial_espacios_usa_cliente(client, app):
+    """Comprueba que el perfil proveedor consulta el historial en el cliente correcto."""
     proveedor = await make_user("proveedor@example.com", Rol.PROVEEDOR)
     fake = FakeSpacesClient()
     app.dependency_overrides[get_spaces_client] = lambda: fake

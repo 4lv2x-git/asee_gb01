@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Controlador web de Pedido.
+ */
 @RestController
 @RequestMapping("/pedidos")
 @Tag(name = "Pedidos", description = "Creación y consulta de pedidos asociados al cliente autenticado")
@@ -25,12 +28,26 @@ public class PedidoController {
     private final PedidoService pedidoService;
     private final UserContextHelper userContextHelper;
 
+    /**
+     * Crea una instancia de {@code PedidoController} con los valores especificados.
+     *
+     * @param pedidoService Servicio de dominio que crea y consulta pedidos.
+     * @param userContextHelper Componente que valida el token y resuelve el contexto del usuario.
+     */
     public PedidoController(PedidoService pedidoService, UserContextHelper userContextHelper) {
         this.pedidoService = pedidoService;
         this.userContextHelper = userContextHelper;
     }
 
     //POST /pedidos
+    /**
+     * Crea un pedido con las líneas y cantidades solicitadas.
+     *
+     * @param pedidoCreacionDTO Datos de las l?neas y cantidades que se solicitan para crear el pedido.
+     * @param request solicitud HTTP asociada a la operación.
+     *
+     * @return Respuesta HTTP con el pedido creado.
+     */
     @PostMapping
     @Operation(summary = "Crear un pedido",
             description = "Crea un pedido a partir de los productos seleccionados por el cliente.")
@@ -43,6 +60,12 @@ public class PedidoController {
     }
 
     //GET /pedidos
+    /**
+     * Recupera el historial de pedidos del usuario identificado por la sesión.
+     *
+     * @param request solicitud HTTP desde la que se obtiene el token del usuario
+     * @return respuesta HTTP correcta con los pedidos asociados a ese usuario
+     */
     @GetMapping
     @Operation(summary = "Consultar los pedidos del cliente autenticado",
             description = "Devuelve el historial de pedidos asociado al usuario de la sesión.")
@@ -53,6 +76,14 @@ public class PedidoController {
     }
 
     //GET /pedidos/{pedido_id}
+    /**
+     * Obtiene el pedido asociado al identificador indicado.
+     *
+     * @param pedidoId identificador del pedido.
+     * @param request solicitud HTTP asociada a la operación.
+     *
+     * @return Respuesta HTTP con el pedido solicitado.
+     */
     @GetMapping("/{pedido_id}")
     @Operation(summary = "Consultar el detalle de un pedido propio",
             description = "Devuelve un pedido concreto del cliente autenticado.")
@@ -66,6 +97,14 @@ public class PedidoController {
     }
 
     //POST /pedidos/{pedido_id}/cancelacion
+    /**
+     * Solicita la cancelación del pedido indicado por su propietario.
+     *
+     * @param pedidoId identificador del pedido.
+     * @param request solicitud HTTP asociada a la operación.
+     *
+     * @return Respuesta HTTP con el pedido y su estado de cancelaci?n actualizado.
+     */
     @PostMapping("/{pedido_id}/cancelacion")
     @Operation(summary = "Solicitar la cancelación de un pedido",
             description = "Registra una solicitud de cancelación para un pedido del cliente autenticado.")

@@ -21,6 +21,9 @@ import org.springframework.web.client.RestTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * Cliente para comunicarse con HttpFestivalPase.
+ */
 @Component
 public class HttpFestivalPaseClient implements FestivalPaseClient {
 
@@ -29,6 +32,12 @@ public class HttpFestivalPaseClient implements FestivalPaseClient {
     private final RestTemplate restTemplate;
     private final String festivalsServiceUrl;
 
+    /**
+     * Crea una instancia de {@code HttpFestivalPaseClient} con los valores especificados.
+     *
+     * @param builder Generador que acumula los par?metros de consulta antes de construir la URI.
+     * @param festivalsServiceUrl URL base del microservicio de festivales.
+     */
     @Autowired
     public HttpFestivalPaseClient(
             RestTemplateBuilder builder,
@@ -43,6 +52,13 @@ public class HttpFestivalPaseClient implements FestivalPaseClient {
                 : festivalsServiceUrl;
     }
 
+    /**
+     * Crea la operación de REST plantilla.
+     *
+     * @param builder Generador que acumula los par?metros de consulta antes de construir la URI.
+     *
+     * @return resultado de la operación de http festival pase.
+     */
     private static RestTemplate createRestTemplate(RestTemplateBuilder builder) {
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3))
@@ -52,6 +68,19 @@ public class HttpFestivalPaseClient implements FestivalPaseClient {
         return builder.requestFactory(() -> requestFactory).build();
     }
 
+    /**
+     * Obtiene los datos del pase disponible para el evento indicado.
+     *
+     * @param eventoId identificador del evento.
+     * @param paseId identificador del pase.
+     * @param cantidad N?mero de unidades solicitadas o afectadas por la operaci?n.
+     *
+     * @return resultado de la operación de http festival pase.
+     *
+     * @throws InsufficientStockException si no hay stock suficiente para completar la operación.
+     * @throws ResourceNotFoundException si no se encuentra el recurso solicitado.
+     * @throws ServicioNoDisponibleException si el servicio externo no está disponible.
+     */
     @Override
     public Pase obtenerPaseDisponible(String eventoId, String paseId, int cantidad) {
         String path = festivalsServiceUrl + "/eventos/{eventoId}/pases/{paseId}";
@@ -94,6 +123,16 @@ public class HttpFestivalPaseClient implements FestivalPaseClient {
         }
     }
 
+    /**
+     * Ajusta la operación de stock.
+     *
+     * @param eventoId identificador del evento.
+     * @param paseId identificador del pase.
+     * @param operacion Tipo de ajuste de stock que debe aplicar el servicio de festivales.
+     * @param cantidad N?mero de unidades solicitadas o afectadas por la operaci?n.
+     *
+     * @throws ServicioNoDisponibleException si el servicio externo no está disponible.
+     */
     @Override
     public void ajustarStock(String eventoId, String paseId, String operacion, int cantidad) {
         HttpHeaders headers = new HttpHeaders();
@@ -112,6 +151,13 @@ public class HttpFestivalPaseClient implements FestivalPaseClient {
         }
     }
 
+    /**
+     * Gestiona la operación de servicio externo excepción.
+     *
+     * @param exception Excepci?n cuya informaci?n se transforma o propaga.
+     *
+     * @return resultado de la operación de http festival pase.
+     */
     private RuntimeException mapUpstreamException(HttpStatusCodeException exception) {
         int status = exception.getStatusCode().value();
         if (status == 404 || status == 422) {
@@ -126,12 +172,25 @@ public class HttpFestivalPaseClient implements FestivalPaseClient {
                 "El servicio de festivales no pudo completar la operación del pase");
     }
 
+    /**
+     * Resultado de consultar la disponibilidad de un evento, pase y stock.
+     *
+     * @param existeEvento valor de existeEvento asociado al tipo Disponibilidad.
+     * @param existePase valor de existePase asociado al tipo Disponibilidad.
+     * @param disponible valor de disponible asociado al tipo Disponibilidad.
+     */
     private record Disponibilidad(
             boolean existeEvento,
             boolean existePase,
             boolean disponible) {
     }
 
+    /**
+     * Solicitud para ajustar el stock de pases de un evento.
+     *
+     * @param operacion operación de ajuste.
+     * @param cantidad cantidad.
+     */
     private record AjusteStock(String operacion, int cantidad) {
     }
 }

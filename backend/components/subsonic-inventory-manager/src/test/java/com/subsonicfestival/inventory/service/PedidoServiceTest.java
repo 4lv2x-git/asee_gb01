@@ -24,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/**
+ * Pruebas unitarias de creación y administración de pedidos.
+ */
 @ExtendWith(MockitoExtension.class)
 class PedidoServiceTest {
 
@@ -44,6 +47,9 @@ class PedidoServiceTest {
 
     private Producto producto;
 
+    /**
+     * Prepara un producto de prueba que puede incluirse en un pedido.
+     */
     @BeforeEach
     void setUp() {
         producto = Producto.builder()
@@ -55,6 +61,9 @@ class PedidoServiceTest {
                 .build();
     }
 
+    /**
+     * Comprueba el comportamiento esperado para crear pedido exitoso.
+     */
     @Test
     void testCrearPedidoExitoso() {
         when(internoService.verificarCliente("usr-001"))
@@ -81,6 +90,9 @@ class PedidoServiceTest {
         assertEquals(8, producto.getStockDisponible()); // Stock decrementado
     }
 
+    /**
+     * Comprueba el comportamiento esperado para crear pedido con pase de festival actualiza stock y registra entrada.
+     */
     @Test
     void testCrearPedidoConPaseDeFestivalActualizaStockYRegistraEntrada() {
         when(internoService.verificarCliente("usr-001"))
@@ -109,6 +121,9 @@ class PedidoServiceTest {
         verify(productoRepository, never()).findById("2");
     }
 
+    /**
+     * Comprueba el comportamiento esperado para crear pedido mixto con producto y pase de festival.
+     */
     @Test
     void testCrearPedidoMixtoConProductoYPaseDeFestival() {
         Producto merchandising = Producto.builder()
@@ -150,6 +165,9 @@ class PedidoServiceTest {
         verify(festivalPaseClient).ajustarStock("1", "2", "decrementar", 1);
     }
 
+    /**
+     * Comprueba el comportamiento esperado para revierte stock del pase si no se puede guardar el pedido.
+     */
     @Test
     void testRevierteStockDelPaseSiNoSePuedeGuardarElPedido() {
         when(internoService.verificarCliente("usr-001"))
@@ -174,6 +192,9 @@ class PedidoServiceTest {
         verify(festivalPaseClient).ajustarStock("1", "2", "incrementar", 1);
     }
 
+    /**
+     * Comprueba el comportamiento esperado para crear pedido sin rol cliente.
+     */
     @Test
     void testCrearPedidoSinRolCliente() {
         when(internoService.verificarCliente("usr-admin"))
@@ -190,6 +211,9 @@ class PedidoServiceTest {
                 pedidoService.crearPedido("usr-admin", creacionDTO));
     }
 
+    /**
+     * Comprueba el comportamiento esperado para crear pedido stock insuficiente.
+     */
     @Test
     void testCrearPedidoStockInsuficiente() {
         when(internoService.verificarCliente("usr-001"))
@@ -208,6 +232,9 @@ class PedidoServiceTest {
                 pedidoService.crearPedido("usr-001", creacionDTO));
     }
 
+    /**
+     * Comprueba el comportamiento esperado para solicitar cancelacion pedido exitoso.
+     */
     @Test
     void testSolicitarCancelacionPedidoExitoso() {
         EntradaAdquirida entrada = EntradaAdquirida.builder()
@@ -240,6 +267,9 @@ class PedidoServiceTest {
         verify(pedidoRepository).save(pedido);
     }
 
+    /**
+     * Comprueba el comportamiento esperado para solicitar cancelacion pedido no pertenece a usuario.
+     */
     @Test
     void testSolicitarCancelacionPedidoNoPerteneceAUsuario() {
         Pedido pedido = Pedido.builder()
@@ -255,6 +285,9 @@ class PedidoServiceTest {
         verify(pedidoRepository, never()).save(any());
     }
 
+    /**
+     * Comprueba el comportamiento esperado para solicitar cancelacion pedido ya cancelado.
+     */
     @Test
     void testSolicitarCancelacionPedidoYaCancelado() {
         Pedido pedido = Pedido.builder()

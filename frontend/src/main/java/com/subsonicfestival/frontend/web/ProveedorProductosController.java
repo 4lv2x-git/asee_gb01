@@ -15,17 +15,34 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+/**
+ * Controlador web de ProveedorProductos.
+ */
 @Controller
 public class ProveedorProductosController {
 
     private final InventarioClient inventario;
     private final Sesion sesion;
 
+    /**
+     * Crea una instancia de {@code ProveedorProductosController} con los valores especificados.
+     *
+     * @param inventario Servicio de inventario usado para consultar y persistir productos.
+     * @param sesion sesión asociada al usuario.
+     */
     public ProveedorProductosController(InventarioClient inventario, Sesion sesion) {
         this.inventario = inventario;
         this.sesion = sesion;
     }
 
+    /**
+     * Ejecuta la operación de los productos de proveedores solicitada.
+     *
+     * @param sesionHttp Sesi?n HTTP desde la que se lee o modifica la autenticaci?n local.
+     * @param model modelo de vista que recibirá los datos.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @GetMapping("/proveedor/productos")
     public String productos(HttpSession sesionHttp, Model model) {
         model.addAttribute("productoForm", new ProductoProveedorForm());
@@ -33,6 +50,17 @@ public class ProveedorProductosController {
         return "proveedor-productos";
     }
 
+    /**
+     * Ejecuta la operación de los productos de proveedores solicitada.
+     *
+     * @param form Datos validados enviados desde el formulario web.
+     * @param resultado resultado de validación del formulario.
+     * @param sesionHttp Sesi?n HTTP desde la que se lee o modifica la autenticaci?n local.
+     * @param model modelo de vista que recibirá los datos.
+     * @param redireccion Atributos temporales que Spring conservar? al completar la redirecci?n.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @PostMapping("/proveedor/productos")
     public String publicar(
             @Valid @ModelAttribute("productoForm") ProductoProveedorForm form,
@@ -50,7 +78,7 @@ public class ProveedorProductosController {
                     sesion.token(sesionHttp),
                     new ProductoCreacion(
                             form.getNombre().trim(),
-                            limpiar(form.getDescripcion()),
+                            TextoFormulario.limpiar(form.getDescripcion()),
                             form.getPrecio(),
                             "merchandising",
                             form.getStockDisponible()));
@@ -63,6 +91,15 @@ public class ProveedorProductosController {
         }
     }
 
+    /**
+     * Ejecuta la operación de los productos de proveedores solicitada.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param sesionHttp Sesi?n HTTP desde la que se lee o modifica la autenticaci?n local.
+     * @param redireccion Atributos temporales que Spring conservar? al completar la redirecci?n.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @PostMapping("/proveedor/productos/{id}/eliminar")
     public String eliminar(
             @PathVariable String id,
@@ -77,6 +114,12 @@ public class ProveedorProductosController {
         return "redirect:/proveedor/productos";
     }
 
+    /**
+     * Carga los productos disponibles para mostrarlos en la página.
+     *
+     * @param sesionHttp Sesi?n HTTP desde la que se lee o modifica la autenticaci?n local.
+     * @param model modelo de vista que recibirá los datos.
+     */
     private void cargarProductos(HttpSession sesionHttp, Model model) {
         try {
             List<Producto> productos = inventario.listarPropios(sesion.token(sesionHttp));
@@ -87,7 +130,4 @@ public class ProveedorProductosController {
         }
     }
 
-    private static String limpiar(String valor) {
-        return valor == null || valor.isBlank() ? null : valor.trim();
-    }
 }

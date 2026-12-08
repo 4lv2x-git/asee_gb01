@@ -1,3 +1,5 @@
+"""Aplicación FastAPI para gestionar artistas y publicaciones del festival."""
+
 import logging
 from contextlib import asynccontextmanager
 from typing import Annotated, AsyncIterator
@@ -39,6 +41,14 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Gestiona los recursos MongoDB y la carga inicial durante la vida de la API.
+
+    Args:
+        app: Aplicación FastAPI cuyo estado contiene la configuración activa.
+
+    Yields:
+        Control al servidor mientras la aplicación permanece disponible.
+    """
     settings: Settings = app.state.settings
     client = connect(settings)
     app.state.mongo_client = client
@@ -57,6 +67,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
+    """Construye la API y registra dependencias, rutas y tratamiento de errores.
+
+    Args:
+        settings: Configuración opcional; si se omite se lee del entorno.
+
+    Returns:
+        Aplicación FastAPI configurada para artistas y blog.
+    """
     app = FastAPI(
         title="Artists & Blog",
         description="Servicio independiente de artistas y publicaciones del festival.",
@@ -69,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def database_error_handler(
         _request: Request, error: PyMongoError
     ) -> Response:
+        """Registra los fallos de MongoDB y responde con estado de indisponibilidad."""
         logger.error(
             "MongoDB request failed: %s",
             error,
@@ -81,22 +100,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     def database(request: Request) -> Database:
+        """Obtiene la base MongoDB asociada a la petición actual."""
         client: MongoClient = request.app.state.mongo_client
         return get_database(client, request.app.state.settings)
 
     def artists(db: Annotated[Database, Depends(database)]) -> ArtistService:
+        """Construye el servicio de artistas con su colección persistente."""
         return ArtistService(ArtistRepository(db["artistas"]))
 
     def blog(db: Annotated[Database, Depends(database)]) -> BlogService:
+        """Construye el servicio del blog con su colección persistente."""
         return BlogService(ArticleRepository(db["articulos"]))
 
     def require_role(role: str):
+        """Crea una dependencia que valida JWT y exige el rol indicado.
+
+        Args:
+            role: Rol requerido para acceder a la ruta protegida.
+
+        Returns:
+            Dependencia FastAPI que valida credenciales y permisos.
+        """
         def authorize(
             request: Request,
             credentials: Annotated[
                 HTTPAuthorizationCredentials | None, Depends(bearer_scheme)
             ],
         ) -> None:
+            """Rechaza tokens ausentes, inválidos o sin el rol exigido."""
             if credentials is None:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
@@ -146,6 +177,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health", tags=["Health"])
     def health(db: Annotated[Database, Depends(database)]) -> dict[str, str]:
+        """Comprueba la conexión a MongoDB y devuelve el estado del servicio.
+
+        Args:
+            db: Base de datos inyectada por FastAPI.
+
+        Returns:
+            Estado del servicio y de la base de datos.
+
+        Raises:
+            HTTPException: Si MongoDB no responde a la comprobación.
+        """
         try:
             db.command("ping")
         except PyMongoError as error:
@@ -160,6 +202,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def list_artists(
         service: Annotated[ArtistService, Depends(artists)],
     ) -> list[ArtistSummary]:
+        """Lista los artistas en formato de resumen."""
         return service.list_artists()
 
     @app.get(
@@ -171,6 +214,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         artista_id: str,
         service: Annotated[ArtistService, Depends(artists)],
     ) -> ArtistDetail:
+        """Devuelve la ficha completa solicitada o responde con 404."""
         artist = service.get_artist(artista_id)
         if artist is None:
             raise HTTPException(status_code=404, detail="Artist not found")
@@ -185,6 +229,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         artista_id: str,
         service: Annotated[ArtistService, Depends(artists)],
     ) -> list[Song]:
+        """Devuelve las canciones destacadas de un artista o responde con 404."""
         songs = service.get_songs(artista_id)
         if songs is None:
             raise HTTPException(status_code=404, detail="Artist not found")
@@ -200,6 +245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         payload: ArtistBatchRequest,
         service: Annotated[ArtistService, Depends(artists)],
     ) -> list[ArtistDetail]:
+        """Devuelve fichas completas para una llamada de servicio interno."""
         return service.get_artists(payload.ids)
 
     @app.post(
@@ -213,6 +259,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         payload: ArtistRegistration,
         service: Annotated[ArtistService, Depends(artists)],
     ) -> ArtistDetail:
+        """Crea una ficha de artista; el rol administrador se valida como dependencia."""
         return service.create_artist(payload)
 
     @app.put(
@@ -226,6 +273,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         payload: ArtistRegistration,
         service: Annotated[ArtistService, Depends(artists)],
     ) -> ArtistDetail:
+        """Actualiza una ficha y devuelve 404 cuando el artista no existe."""
         artist = service.update_artist(artista_id, payload)
         if artist is None:
             raise HTTPException(status_code=404, detail="Artist not found")
@@ -241,6 +289,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         artista_id: str,
         service: Annotated[ArtistService, Depends(artists)],
     ) -> Response:
+        """Elimina una ficha y devuelve una respuesta vacía con estado 204."""
         if not service.delete_artist(artista_id):
             raise HTTPException(status_code=404, detail="Artist not found")
         return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -251,6 +300,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         skip: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
     ) -> list[ArticleSummary]:
+        """Lista publicaciones recientes con parámetros de paginación.
+
+        Args:
+            service: Servicio del blog inyectado por FastAPI.
+            skip: Número de publicaciones que se omiten.
+            limit: Máximo de publicaciones, limitado por el esquema de consulta.
+
+        Returns:
+            Resúmenes de publicaciones para la página solicitada.
+        """
         return service.list_articles(skip, limit)
 
     @app.get(
@@ -262,6 +321,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         articulo_id: str,
         service: Annotated[BlogService, Depends(blog)],
     ) -> ArticleDetail:
+        """Devuelve el contenido de una publicación o responde con 404."""
         article = service.get_article(articulo_id)
         if article is None:
             raise HTTPException(status_code=404, detail="Article not found")
@@ -278,6 +338,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         payload: ArticleRegistration,
         service: Annotated[BlogService, Depends(blog)],
     ) -> ArticleDetail:
+        """Publica un artículo y devuelve su ficha completa."""
         return service.create_article(payload)
 
     @app.delete(
@@ -290,6 +351,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         articulo_id: str,
         service: Annotated[BlogService, Depends(blog)],
     ) -> Response:
+        """Elimina un artículo y devuelve 404 si no existía."""
         if not service.delete_article(articulo_id):
             raise HTTPException(status_code=404, detail="Article not found")
         return Response(status_code=status.HTTP_204_NO_CONTENT)

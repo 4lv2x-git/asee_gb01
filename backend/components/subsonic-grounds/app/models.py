@@ -1,14 +1,20 @@
+"""Entidades ORM para estados y espacios de los festivales."""
+
 import uuid
 import enum
 from sqlalchemy import Column, String, Float, Enum, JSON
 from .database import Base
 
 class EstadoEspacio(str, enum.Enum):
+    """Estados posibles de disponibilidad de un espacio."""
+
     disponible = "disponible"
     reservado = "reservado"
     ocupado = "ocupado"
 
 class EspacioModel(Base):
+    """Espacio alquilable vinculado a un festival y, opcionalmente, proveedor."""
+
     __tablename__ = "espacios"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
