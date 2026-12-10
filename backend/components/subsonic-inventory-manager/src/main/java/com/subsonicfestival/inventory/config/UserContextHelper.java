@@ -94,21 +94,6 @@ public class UserContextHelper {
     }
 
     /**
-     * Intenta obtener la identidad y usa el valor predeterminado solo sin autenticacion.
-     *
-     * @param request solicitud HTTP que puede incluir un token Bearer
-     * @param fallbackDefault identificador alternativo cuando no hay autenticacion
-     * @return identificador validado o identificador alternativo
-     */
-    public String obtenerUsuarioOpcional(HttpServletRequest request, String fallbackDefault) {
-        try {
-            return obtenerUsuarioAutenticado(request);
-        } catch (UnauthorizedException e) {
-            return fallbackDefault != null ? fallbackDefault : "usr-cliente-001";
-        }
-    }
-
-    /**
      * Identidad y permisos del usuario autenticado en una solicitud.
      *
      * @param id identificador de usuarioautenticado.

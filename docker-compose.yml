@@ -296,6 +296,7 @@ services:
       SPRING_DATASOURCE_USERNAME: *postgres_user
       SPRING_DATASOURCE_PASSWORD: *postgres_password
       USERS_AUTH_API_URL: http://auth:8000
+      INTERNAL_API_KEY: *internal_api_key
       FESTIVALS_SERVICE_URL: http://festivals:8000
     ports:
       - "127.0.0.1:8081:8081"
@@ -320,6 +321,7 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: sqlite:////data/espacios.db
+      INTERNAL_API_KEY: *internal_api_key
     volumes:
       - grounds_data:/data
     ports:

@@ -33,6 +33,27 @@ def listar_espacios(
 
     return query.all()
 
+
+def listar_espacios_por_proveedor(
+    db: Session,
+    proveedor_id: str,
+) -> List[models.EspacioModel]:
+    """Recupera los espacios asociados a un proveedor concreto.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        proveedor_id: Identificador del proveedor.
+
+    Returns:
+        Espacios que tienen asignado el identificador de proveedor recibido.
+    """
+    return (
+        db.query(models.EspacioModel)
+        .filter(models.EspacioModel.proveedor_id == proveedor_id)
+        .all()
+    )
+
+
 def obtener_espacio(db: Session, ground_id: str) -> models.EspacioModel:
     """Recupera un espacio por ID o comunica que no existe.
 

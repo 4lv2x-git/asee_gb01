@@ -1,5 +1,7 @@
 """Rutas HTTP del servicio de consulta y alquiler de espacios."""
 
+import os
+import secrets
 from typing import List, Optional
 from fastapi import FastAPI, Depends, Header, HTTPException, Path, Query, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -61,6 +63,30 @@ def verificar_roles(roles_permitidos: List[str]):
             )
         return x_user_role
     return validador
+
+
+def verificar_clave_interna(
+    x_internal_key: Optional[str] = Header(default=None, alias="X-Internal-Key"),
+):
+    """Autoriza llamadas de confianza entre microservicios.
+
+    Args:
+        x_internal_key: Clave compartida recibida en la cabecera HTTP.
+
+    Raises:
+        HTTPException: Si falta la clave configurada o no coincide.
+    """
+    internal_api_key = os.getenv("INTERNAL_API_KEY")
+    if (
+        not internal_api_key
+        or not x_internal_key
+        or not secrets.compare_digest(x_internal_key, internal_api_key)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Clave interna inválida",
+        )
+
 
 # RUTAS (/api/grounds)
 @app.get(
@@ -211,3 +237,26 @@ def alquilar_espacio(
         HTTPException: Si el espacio no existe o ya fue reservado.
     """
     return crud.alquilar_espacio(db, ground_id, solicitud.proveedor_id)
+
+
+@app.get(
+    "/v1/interno/proveedores/{proveedor_id}/espacios",
+    response_model=List[schemas.Espacio],
+    tags=["Uso Interno"],
+    summary="Consultar los espacios reservados por un proveedor",
+    dependencies=[Depends(verificar_clave_interna)],
+)
+def listar_espacios_por_proveedor(
+    proveedor_id: str = Path(..., description="Identificador del proveedor."),
+    db: Session = Depends(get_db),
+):
+    """Devuelve las reservas persistidas asociadas al proveedor indicado.
+
+    Args:
+        proveedor_id: Identificador de la cuenta proveedora.
+        db: Sesión SQLAlchemy inyectada por FastAPI.
+
+    Returns:
+        Espacios reservados por el proveedor.
+    """
+    return crud.listar_espacios_por_proveedor(db, proveedor_id)

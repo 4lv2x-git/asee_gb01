@@ -54,7 +54,7 @@ public class PedidoController {
     public ResponseEntity<PedidoDTO> crearPedido(
             @Valid @RequestBody PedidoCreacionDTO pedidoCreacionDTO,
             HttpServletRequest request) {
-        String usuarioId = userContextHelper.obtenerUsuarioOpcional(request, "usr-cliente-001");
+        String usuarioId = userContextHelper.obtenerUsuarioAutenticado(request);
         PedidoDTO creado = pedidoService.crearPedido(usuarioId, pedidoCreacionDTO);
         return new ResponseEntity<>(creado, HttpStatus.CREATED);
     }
@@ -70,7 +70,7 @@ public class PedidoController {
     @Operation(summary = "Consultar los pedidos del cliente autenticado",
             description = "Devuelve el historial de pedidos asociado al usuario de la sesión.")
     public ResponseEntity<List<PedidoDTO>> listarPedidos(HttpServletRequest request) {
-        String usuarioId = userContextHelper.obtenerUsuarioOpcional(request, "usr-cliente-001");
+        String usuarioId = userContextHelper.obtenerUsuarioAutenticado(request);
         List<PedidoDTO> pedidos = pedidoService.listarPedidosUsuario(usuarioId);
         return ResponseEntity.ok(pedidos);
     }
@@ -91,7 +91,7 @@ public class PedidoController {
             @Parameter(description = "Identificador único del pedido", required = true)
             @PathVariable("pedido_id") String pedidoId,
             HttpServletRequest request) {
-        String usuarioId = userContextHelper.obtenerUsuarioOpcional(request, "usr-cliente-001");
+        String usuarioId = userContextHelper.obtenerUsuarioAutenticado(request);
         PedidoDTO pedido = pedidoService.obtenerPedidoPorId(pedidoId, usuarioId);
         return ResponseEntity.ok(pedido);
     }
@@ -112,7 +112,7 @@ public class PedidoController {
             @Parameter(description = "Identificador único del pedido", required = true)
             @PathVariable("pedido_id") String pedidoId,
             HttpServletRequest request) {
-        String usuarioId = userContextHelper.obtenerUsuarioOpcional(request, "usr-cliente-001");
+        String usuarioId = userContextHelper.obtenerUsuarioAutenticado(request);
         PedidoDTO pedido = pedidoService.solicitarCancelacionPedido(pedidoId, usuarioId);
         return ResponseEntity.ok(pedido);
     }
