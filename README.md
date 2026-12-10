@@ -104,6 +104,11 @@ Si cambias la configuración compartida de Compose o quieres reconstruir todo el
 docker compose up --build -d
 ```
 
+Al iniciar el stack, `festivals-seed` espera a que la API de Festivales esté
+disponible y crea los festivales de demostración que falten. Es idempotente:
+puedes volver a iniciar el stack sin duplicarlos y conserva los festivales
+existentes.
+
 Consulta el estado y los registros con:
 
 ```powershell

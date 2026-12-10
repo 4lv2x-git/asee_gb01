@@ -275,6 +275,25 @@ services:
       retries: 5
       start_period: 15s
 
+  # Crea los festivales de demostración que falten después de que la API esté lista.
+  festivals-seed:
+    build:
+      context: ./backend/components/service-festivals
+      dockerfile: Dockerfile
+    image: subsonic/festivals-seed:local
+    container_name: subsonic-festivals-seed
+    restart: "no"
+    depends_on:
+      festivals:
+        condition: service_healthy
+    command: ["python", "seed_festivals.py"]
+    environment:
+      FESTIVALS_API_URL: http://festivals:8000
+      JWT_SECRET: *jwt_secret
+      JWT_ALGORITHM: HS256
+    networks:
+      - subsonic-backend
+
   # Inventario y pedidos (Spring Boot). El Dockerfile ya fija SERVER_PORT=8081.
   inventory-manager:
     build:
@@ -346,6 +365,8 @@ services:
         condition: service_started
       festivals:
         condition: service_healthy
+      festivals-seed:
+        condition: service_completed_successfully
       inventory-manager:
         condition: service_healthy
       grounds:

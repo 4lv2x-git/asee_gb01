@@ -167,11 +167,28 @@ ARTISTS = [
 ]
 
 
-existing = request("GET", "/eventos?limit=100")
-if existing["paginacion"]["total"] == 0:
-    for index, festival in enumerate(FESTIVALS):
+def missing_festivals(existing_festivals):
+    """Devuelve los festivales semilla aún no presentes, sin duplicados por mayúsculas."""
+    existing_names = {
+        festival["nombre"].strip().casefold()
+        for festival in existing_festivals
+        if festival.get("nombre")
+    }
+    return [
+        (index, festival)
+        for index, festival in enumerate(FESTIVALS)
+        if festival["nombre"].strip().casefold() not in existing_names
+    ]
+
+
+def main():
+    """Crea los datos semilla que falten sin reiniciar existencias existentes."""
+    existing = request("GET", "/eventos?limit=100")
+    created_event_ids = set()
+    for index, festival in missing_festivals(existing["data"]):
         created = request("POST", "/eventos", festival, authenticated=True)
         event_id = created["id"]
+        created_event_ids.add(event_id)
         for pase in PASSES:
             request("POST", f"/eventos/{event_id}/pases", pase, authenticated=True)
         for artist_index, (artist_id, artist_name, image_url) in enumerate(ARTISTS):
@@ -191,48 +208,53 @@ if existing["paginacion"]["total"] == 0:
                     },
                     authenticated=True,
                 )
-    print("Festivales, pases y escaletas insertados.")
-else:
-    print("Ya existen festivales en la base de datos.")
+        print(f"Festival semilla creado: {festival['nombre']}")
 
-for festival in request("GET", "/eventos?limit=100")["data"]:
-    event_id = festival["id"]
-    aforo = festival["aforo"] or 18000
-    pases = request("GET", f"/eventos/{event_id}/pases")["data"]
+    for festival in request("GET", "/eventos?limit=100")["data"]:
+        event_id = festival["id"]
+        if event_id not in created_event_ids:
+            continue
 
-    for pase in pases:
-        tipo = (pase.get("tipo") or "").lower()
-        stock = aforo if tipo != "vip" else round(aforo * 0.08)
-        request(
-            "PUT",
-            f"/eventos/{event_id}/pases/{pase['id']}",
-            {
-                "nombre": pase["nombre"],
-                "descripcion": pase.get("descripcion"),
-                "tipo": pase.get("tipo"),
-                "precio": pase["precio"],
-                "moneda": "EUR",
-                "stock": stock,
-                "serviciosIncluidos": pase.get("serviciosIncluidos", []),
-                "estado": "disponible",
-            },
-            authenticated=True,
-        )
+        aforo = festival["aforo"] or 18000
+        pases = request("GET", f"/eventos/{event_id}/pases")["data"]
 
-    if not any((pase.get("tipo") or "").lower() == "camping" for pase in pases):
-        request(
-            "POST",
-            f"/eventos/{event_id}/pases",
-            {
-                "nombre": "Camping",
-                "descripcion": "Acceso a zona de acampada durante el festival",
-                "tipo": "camping",
-                "precio": 45,
-                "moneda": "EUR",
-                "stock": 1000,
-                "stockReservado": 0,
-                "serviciosIncluidos": ["Parcela", "Duchas", "Zona de sombra"],
-                "estado": "disponible",
-            },
-            authenticated=True,
-        )
+        for pase in pases:
+            tipo = (pase.get("tipo") or "").lower()
+            stock = aforo if tipo != "vip" else round(aforo * 0.08)
+            request(
+                "PUT",
+                f"/eventos/{event_id}/pases/{pase['id']}",
+                {
+                    "nombre": pase["nombre"],
+                    "descripcion": pase.get("descripcion"),
+                    "tipo": pase.get("tipo"),
+                    "precio": pase["precio"],
+                    "moneda": "EUR",
+                    "stock": stock,
+                    "serviciosIncluidos": pase.get("serviciosIncluidos", []),
+                    "estado": "disponible",
+                },
+                authenticated=True,
+            )
+
+        if not any((pase.get("tipo") or "").lower() == "camping" for pase in pases):
+            request(
+                "POST",
+                f"/eventos/{event_id}/pases",
+                {
+                    "nombre": "Camping",
+                    "descripcion": "Acceso a zona de acampada durante el festival",
+                    "tipo": "camping",
+                    "precio": 45,
+                    "moneda": "EUR",
+                    "stock": 1000,
+                    "stockReservado": 0,
+                    "serviciosIncluidos": ["Parcela", "Duchas", "Zona de sombra"],
+                    "estado": "disponible",
+                },
+                authenticated=True,
+            )
+
+
+if __name__ == "__main__":
+    main()
