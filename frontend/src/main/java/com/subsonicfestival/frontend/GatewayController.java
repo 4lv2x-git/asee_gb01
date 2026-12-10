@@ -3,8 +3,12 @@ package com.subsonicfestival.frontend;
 import com.subsonicfestival.frontend.web.Sesion;
 import com.subsonicfestival.frontend.web.dto.Usuario;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
@@ -35,6 +39,16 @@ import org.springframework.web.util.UriComponentsBuilder;
 @RestController
 @RequestMapping("/api/gateway")
 public class GatewayController {
+
+    private static final Set<String> HOP_BY_HOP_HEADERS = Set.of(
+            "connection",
+            "keep-alive",
+            "proxy-authenticate",
+            "proxy-authorization",
+            "te",
+            "trailer",
+            "transfer-encoding",
+            "upgrade");
 
     private final RestTemplate restTemplate;
     private final String eventsUrl;
@@ -492,7 +506,11 @@ public class GatewayController {
                 headers.set("X-User-Role", role.trim());
             }
             HttpEntity<?> entity = body == null ? new HttpEntity<>(headers) : new HttpEntity<>(body, headers);
-            return restTemplate.exchange(url, method, entity, Object.class);
+            ResponseEntity<Object> upstream = restTemplate.exchange(url, method, entity, Object.class);
+            return new ResponseEntity<>(
+                    upstream.getBody(),
+                    responseHeaders(upstream.getHeaders()),
+                    upstream.getStatusCode());
         } catch (HttpStatusCodeException exception) {
             String responseBody = exception.getResponseBodyAsString();
             if (responseBody == null || responseBody.isBlank()) {
@@ -512,6 +530,28 @@ public class GatewayController {
                     "url", url
             ));
         }
+    }
+
+    private static HttpHeaders responseHeaders(HttpHeaders upstreamHeaders) {
+        Set<String> excludedHeaders = new HashSet<>(HOP_BY_HOP_HEADERS);
+        for (String connectionHeader : upstreamHeaders.getOrEmpty(HttpHeaders.CONNECTION)) {
+            Arrays.stream(connectionHeader.split(","))
+                    .map(String::trim)
+                    .filter(header -> !header.isEmpty())
+                    .map(header -> header.toLowerCase(Locale.ROOT))
+                    .forEach(excludedHeaders::add);
+        }
+
+        HttpHeaders headers = new HttpHeaders();
+        upstreamHeaders.forEach((name, values) -> {
+            String normalizedName = name.toLowerCase(Locale.ROOT);
+            if (!excludedHeaders.contains(normalizedName)
+                    && !HttpHeaders.CONTENT_LENGTH.equalsIgnoreCase(name)
+                    && !HttpHeaders.CONTENT_ENCODING.equalsIgnoreCase(name)) {
+                headers.put(name, values);
+            }
+        });
+        return headers;
     }
 
     /**
