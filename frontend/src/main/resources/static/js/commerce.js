@@ -34,6 +34,7 @@
         .then(/** Analiza la respuesta solo si la sesión está disponible. */ response => response.ok ? response.json() : null)
         .then(/** Conserva únicamente sesiones autenticadas. */ session => {
             serverSession = session && session.autenticado ? session : null;
+            if (serverSession) localStorage.removeItem(TOKEN_KEY);
             return serverSession;
         })
         .catch(/** Trata los fallos de consulta como una sesión no disponible. */ () => null);
@@ -165,8 +166,9 @@
      * @returns {?string} Identificador disponible, o null.
      */
     function currentUserId() {
+        if (serverSession) return serverSession.id || null;
         const token = getToken();
-        if (!token) return serverSession?.id || null;
+        if (!token) return null;
         const payload = decodeJwt(token);
         return payload?.sub || token;
     }
@@ -176,10 +178,9 @@
      * @returns {?Object} Datos de usuario o null.
      */
     function currentUser() {
+        if (serverSession) return { sub: serverSession.id, rol: serverSession.rol };
         const token = getToken();
-        return token ? decodeJwt(token) : serverSession
-            ? { sub: serverSession.id, rol: serverSession.rol }
-            : null;
+        return token ? decodeJwt(token) : null;
     }
 
     /**
@@ -206,7 +207,7 @@
      */
     function authHeaders(extra = {}) {
         const headers = new Headers(extra);
-        const token = getToken();
+        const token = serverSession ? null : getToken();
         if (token) {
             headers.set("Authorization", `Bearer ${token}`);
             const user = currentUser();
