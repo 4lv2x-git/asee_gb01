@@ -6,6 +6,15 @@ package com.subsonicfestival.inventory.service;
 public interface FestivalPaseClient {
 
     /**
+     * Obtiene los datos del pase asociado al evento sin comprobar su disponibilidad.
+     *
+     * @param eventoId identificador del evento.
+     * @param paseId identificador del pase.
+     * @return datos actuales del pase proporcionados por el servicio de festivales.
+     */
+    Pase obtenerPase(String eventoId, String paseId);
+
+    /**
      * Obtiene los datos del pase disponible para el evento indicado.
      *
      * @param eventoId identificador del evento.

@@ -15,7 +15,7 @@ from app.database import engine
 client = TestClient(app)
 
 
-def test_ground_create_list_detail_update_delete():
+def test_ground_create_list_detail_update_delete(monkeypatch):
     """Comprueba permisos, consulta, alquiler y eliminación de un espacio."""
     payload = {
         "evento_id": "1",
@@ -60,6 +60,19 @@ def test_ground_create_list_detail_update_delete():
     )
     assert rented.status_code == 200
     assert rented.json()["estado"] == "reservado"
+
+    monkeypatch.setenv("INTERNAL_API_KEY", "grounds-internal-test-key")
+    unauthorized_history = client.get(
+        "/v1/interno/proveedores/provider-1/espacios",
+    )
+    assert unauthorized_history.status_code == 403
+
+    history = client.get(
+        "/v1/interno/proveedores/provider-1/espacios",
+        headers={"X-Internal-Key": "grounds-internal-test-key"},
+    )
+    assert history.status_code == 200
+    assert [item["id"] for item in history.json()] == [ground["id"]]
 
     provider_cannot_delete = client.delete(
         f"/api/grounds/{ground['id']}",

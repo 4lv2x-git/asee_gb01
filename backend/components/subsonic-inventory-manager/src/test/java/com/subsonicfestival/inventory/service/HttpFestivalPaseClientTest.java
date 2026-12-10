@@ -86,6 +86,21 @@ class HttpFestivalPaseClientTest {
         server.verify();
     }
 
+    @Test
+    void loadsPassDetailsWithoutRequiringAvailableStock() {
+        server.expect(requestTo("http://festivals/eventos/1/pases/2"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(
+                        "{\"id\":\"2\",\"eventoId\":\"1\",\"nombre\":\"Pase agotado\",\"precio\":149.0}",
+                        MediaType.APPLICATION_JSON));
+
+        FestivalPaseClient.Pase pase = client.obtenerPase("1", "2");
+
+        assertEquals("Pase agotado", pase.nombre());
+        assertEquals(149.0, pase.precio());
+        server.verify();
+    }
+
     /**
      * producción la operación de cliente puede enviar PATCH solicitudes.
      *

@@ -1,8 +1,18 @@
 from app.api.deps import get_spaces_client
-from app.clients.spaces_client import FakeSpacesClient
 from app.core.security import hash_password
 from app.models.enums import Estado, Rol
 from app.repositories.user_repository import UserRepository
+
+
+class FakeSpacesClient:
+    """Doble de prueba que registra la consulta de espacios del proveedor."""
+
+    def __init__(self):
+        self.called_with: str | None = None
+
+    async def get_espacios_by_proveedor(self, proveedor_id: str) -> list[dict]:
+        self.called_with = proveedor_id
+        return []
 
 
 async def make_user(correo: str, rol: Rol):

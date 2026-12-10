@@ -50,7 +50,7 @@ public class EntradaController {
             @Parameter(description = "Identificador único de la entrada adquirida", required = true)
             @PathVariable("entrada_id") String entradaId,
             HttpServletRequest request) {
-        String usuarioId = userContextHelper.obtenerUsuarioOpcional(request, "usr-cliente-001");
+        String usuarioId = userContextHelper.obtenerUsuarioAutenticado(request);
         EntradaAdquiridaDTO entrada = entradaService.obtenerEntradaPorId(entradaId, usuarioId);
         return ResponseEntity.ok(entrada);
     }
@@ -71,7 +71,7 @@ public class EntradaController {
             @Parameter(description = "Identificador único de la entrada adquirida", required = true)
             @PathVariable("entrada_id") String entradaId,
             HttpServletRequest request) {
-        String usuarioId = userContextHelper.obtenerUsuarioOpcional(request, "usr-cliente-001");
+        String usuarioId = userContextHelper.obtenerUsuarioAutenticado(request);
         EntradaAdquiridaDTO entrada = entradaService.solicitarCancelacion(entradaId, usuarioId);
         return ResponseEntity.ok(entrada);
     }

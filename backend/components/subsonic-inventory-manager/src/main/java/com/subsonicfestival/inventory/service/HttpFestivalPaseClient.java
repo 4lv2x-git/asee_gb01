@@ -102,18 +102,7 @@ public class HttpFestivalPaseClient implements FestivalPaseClient {
                 throw new InsufficientStockException("No hay stock suficiente para el pase solicitado");
             }
 
-            Pase pase = restTemplate.getForObject(path, Pase.class, eventoId, paseId);
-            if (pase == null
-                    || !eventoId.equals(pase.eventoId())
-                    || !paseId.equals(pase.id())
-                    || pase.nombre() == null
-                    || pase.nombre().isBlank()
-                    || pase.precio() == null
-                    || pase.precio() < 0) {
-                throw new ServicioNoDisponibleException(
-                        "El servicio de festivales devolvió datos incompletos para el pase");
-            }
-            return pase;
+            return consultarPase(path, eventoId, paseId);
         } catch (HttpStatusCodeException exception) {
             throw mapUpstreamException(exception);
         } catch (RestClientException exception) {
@@ -121,6 +110,44 @@ public class HttpFestivalPaseClient implements FestivalPaseClient {
             throw new ServicioNoDisponibleException(
                     "No se pudo contactar con el servicio de festivales para consultar el pase");
         }
+    }
+
+    /**
+     * Obtiene del servicio de festivales un pase perteneciente al evento indicado.
+     *
+     * @param eventoId identificador del evento.
+     * @param paseId identificador del pase.
+     * @return datos actuales del pase.
+     * @throws ResourceNotFoundException si el evento o el pase no existe.
+     * @throws ServicioNoDisponibleException si el servicio remoto no responde correctamente.
+     */
+    @Override
+    public Pase obtenerPase(String eventoId, String paseId) {
+        String path = festivalsServiceUrl + "/eventos/{eventoId}/pases/{paseId}";
+        try {
+            return consultarPase(path, eventoId, paseId);
+        } catch (HttpStatusCodeException exception) {
+            throw mapUpstreamException(exception);
+        } catch (RestClientException exception) {
+            log.error("No se pudo consultar el pase en el servicio de festivales", exception);
+            throw new ServicioNoDisponibleException(
+                    "No se pudo contactar con el servicio de festivales para consultar el pase");
+        }
+    }
+
+    private Pase consultarPase(String path, String eventoId, String paseId) {
+        Pase pase = restTemplate.getForObject(path, Pase.class, eventoId, paseId);
+        if (pase == null
+                || !eventoId.equals(pase.eventoId())
+                || !paseId.equals(pase.id())
+                || pase.nombre() == null
+                || pase.nombre().isBlank()
+                || pase.precio() == null
+                || pase.precio() < 0) {
+            throw new ServicioNoDisponibleException(
+                    "El servicio de festivales devolvió datos incompletos para el pase");
+        }
+        return pase;
     }
 
     /**
