@@ -22,6 +22,11 @@ class FrontendApplicationSmokeTest {
     @Autowired
     private MockMvc mockMvc;
 
+    /**
+     * Autentica la operación de alias y cuenta enrutador coexisten.
+     *
+     * @throws Exception si la operación no puede completarse correctamente.
+     */
     @Test
     void loginAliasAndAccountRouterCoexist() throws Exception {
         mockMvc.perform(get("/login.html"))
@@ -33,6 +38,11 @@ class FrontendApplicationSmokeTest {
                 .andExpect(redirectedUrl("/login"));
     }
 
+    /**
+     * administración la operación de artistas requiere an autenticada sesión.
+     *
+     * @throws Exception si la operación no puede completarse correctamente.
+     */
     @Test
     void adminArtistsRequiresAnAuthenticatedSession() throws Exception {
         mockMvc.perform(get("/admin/artistas"))

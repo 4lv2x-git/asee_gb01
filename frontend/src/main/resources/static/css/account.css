@@ -136,6 +136,12 @@ body {
     color: var(--bg);
 }
 
+.badge--gestor {
+    border-color: transparent;
+    background: var(--pink);
+    color: var(--bg);
+}
+
 .badge--proveedor {
     border-color: transparent;
     background: var(--cyan);
@@ -187,7 +193,7 @@ body {
 .account-header__actions {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 8px;
     flex: 0 0 auto;
     margin-left: auto;
 }
@@ -196,58 +202,6 @@ body {
     width: 1px;
     height: 26px;
     background: var(--line);
-}
-
-.user-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-    padding: 2px;
-    border-radius: 999px;
-    font-size: 13px;
-    color: var(--muted);
-    text-decoration: none;
-    transition: color 0.2s ease;
-}
-
-.user-chip:hover .user-chip__name,
-.user-chip:focus-visible .user-chip__name {
-    color: var(--lime);
-}
-
-.user-chip:hover .user-chip__avatar {
-    border-color: var(--lime);
-}
-
-.user-chip:focus-visible {
-    outline: 2px solid var(--lime);
-    outline-offset: 4px;
-}
-
-.user-chip__avatar {
-    display: grid;
-    place-items: center;
-    flex: 0 0 auto;
-    width: 32px;
-    height: 32px;
-    border: 1px solid var(--line-strong);
-    border-radius: 50%;
-    background: var(--panel-2);
-    color: var(--lime);
-    font-family: var(--display);
-    font-size: 17px;
-    line-height: 1;
-    transition: border-color 0.2s ease;
-}
-
-.user-chip__name {
-    max-width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 500;
-    color: var(--ink);
 }
 
 .account-footer {
@@ -1606,30 +1560,6 @@ body {
 }
 
 @media (max-width: 900px) {
-    .account-header__inner {
-        flex-wrap: wrap;
-        gap: 12px;
-        padding-top: 14px;
-        padding-bottom: 14px;
-    }
-
-    .account-header__inner .site-nav {
-        order: 3;
-        width: 100%;
-        gap: 20px;
-        padding-bottom: 2px;
-        overflow-x: auto;
-        scrollbar-width: none;
-    }
-
-    .account-header__inner .site-nav::-webkit-scrollbar {
-        display: none;
-    }
-
-    .account-header__actions {
-        margin-left: auto;
-    }
-
     .stat-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -1662,10 +1592,6 @@ body {
 
     .page-head {
         align-items: flex-start;
-    }
-
-    .user-chip__name {
-        display: none;
     }
 
     .stat-grid {

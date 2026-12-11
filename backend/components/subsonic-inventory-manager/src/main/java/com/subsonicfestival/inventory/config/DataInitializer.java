@@ -10,6 +10,9 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+/**
+ * Componente de la aplicación responsable de data initializer.
+ */
 @Component
 public class DataInitializer implements CommandLineRunner {
 
@@ -17,10 +20,20 @@ public class DataInitializer implements CommandLineRunner {
 
     private final ProductoRepository productoRepository;
 
+    /**
+     * Crea una instancia de {@code DataInitializer} con los valores especificados.
+     *
+     * @param productoRepository Repositorio JPA utilizado para consultar y persistir productos.
+     */
     public DataInitializer(ProductoRepository productoRepository) {
         this.productoRepository = productoRepository;
     }
 
+    /**
+     * Ejecuta la operación de data initializer solicitada.
+     *
+     * @param args argumentos recibidos al iniciar la aplicación.
+     */
     @Override
     public void run(String... args) {
         if (productoRepository.count() == 0) {

@@ -1,3 +1,5 @@
+"""Configuración y ciclo de vida de sesiones PostgreSQL del servicio."""
+
 import os
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
@@ -12,6 +14,11 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 def get_db():
+    """Proporciona una sesión SQLAlchemy y garantiza su cierre al terminar.
+
+    Yields:
+        Sesión conectada a PostgreSQL para la petición actual.
+    """
     db = SessionLocal()
     try:
         yield db

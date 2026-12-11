@@ -1,3 +1,9 @@
+"""Datos y operaciones idempotentes para inicializar artistas de demostración.
+
+Las fichas se insertan solo cuando la colección está vacía; la limpieza de
+biografías heredadas se aplica también a colecciones ya existentes.
+"""
+
 from pymongo.collection import Collection
 
 
@@ -71,6 +77,14 @@ DEMO_ARTISTS = (
 
 
 def seed_demo_artists(collection: Collection) -> int:
+    """Inserta o actualiza las fichas de demostración mediante upsert.
+
+    Args:
+        collection: Colección MongoDB donde se guardan las fichas de artistas.
+
+    Returns:
+        Número de fichas incluidas en la carga.
+    """
     for artist in DEMO_ARTISTS:
         collection.replace_one(
             {"_id": artist["_id"]},
@@ -81,7 +95,14 @@ def seed_demo_artists(collection: Collection) -> int:
 
 
 def limpiar_biografias_obsoletas(collection: Collection) -> int:
-    """Quita el texto heredado de las fichas demo ya guardadas en MongoDB."""
+    """Sustituye el texto heredado en las fichas demo existentes.
+
+    Args:
+        collection: Colección MongoDB en la que se buscan las fichas.
+
+    Returns:
+        Número de documentos cuya biografía fue modificada.
+    """
     ids_demo = [artist["_id"] for artist in DEMO_ARTISTS]
     resultado = collection.update_many(
         {"_id": {"$in": ids_demo}, "biografia": LEGACY_BIOGRAPHY},
@@ -91,6 +112,14 @@ def limpiar_biografias_obsoletas(collection: Collection) -> int:
 
 
 def seed_demo_artists_if_empty(collection: Collection) -> int:
+    """Limpia biografías antiguas y carga fichas si no hay ningún artista.
+
+    Args:
+        collection: Colección MongoDB que contiene las fichas de artistas.
+
+    Returns:
+        Número de fichas cargadas, o cero si la colección ya tenía contenido.
+    """
     # La limpieza se ejecuta siempre: el volumen de MongoDB se conserva entre
     # arranques y las fichas antiguas seguirían mostrando el texto eliminado.
     limpiar_biografias_obsoletas(collection)

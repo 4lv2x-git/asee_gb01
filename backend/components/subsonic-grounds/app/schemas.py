@@ -1,8 +1,12 @@
+"""Esquemas de validación y serialización de espacios y alquileres."""
+
 from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 from .models import EstadoEspacio
 
 class EspacioInput(BaseModel):
+    """Datos necesarios para crear o actualizar un espacio alquilable."""
+
     evento_id: str
     tipo: str
     dimensiones: str
@@ -12,6 +16,8 @@ class EspacioInput(BaseModel):
     estado: EstadoEspacio = EstadoEspacio.disponible
 
 class Espacio(BaseModel):
+    """Representación de un espacio devuelta por la API."""
+
     id: str
     evento_id: str
     tipo: str
@@ -25,4 +31,6 @@ class Espacio(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 class AlquilerRequest(BaseModel):
+    """Solicitud para asociar un espacio disponible con un proveedor."""
+
     proveedor_id: str = Field(..., description="Identificador del proveedor que realiza la reserva.")

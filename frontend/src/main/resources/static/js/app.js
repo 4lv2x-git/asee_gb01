@@ -6,6 +6,7 @@ const state = {
     cart: JSON.parse(localStorage.getItem("subsonic-cart") || "[]"),
     token: storedToken && storedToken !== "undefined" && storedToken !== "null" ? storedToken : null
 };
+const { escapeHtml, formatDate } = window.Subsonic;
 
 const assets = [
     "images/riverland.png",
@@ -13,23 +14,11 @@ const assets = [
     "images/zevra.jpg"
 ];
 
-function escapeHtml(value) {
-    return String(value ?? "")
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;");
-}
-
-function formatDate(value) {
-    if (!value) return "Fecha por confirmar";
-    return new Intl.DateTimeFormat("es-ES", {
-        day: "numeric",
-        month: "short",
-        year: "numeric"
-    }).format(new Date(value));
-}
-
+/**
+ * Solicita datos JSON a una ruta y convierte las respuestas no satisfactorias en errores.
+ * @param {string} path Ruta de la API.
+ * @returns {Promise<Object|Array>} Cuerpo de la respuesta.
+ */
 async function api(path) {
     const response = await fetch(path);
     if (!response.ok) {
@@ -38,6 +27,10 @@ async function api(path) {
     return response.json();
 }
 
+/**
+ * Carga y presenta los festivales publicados en la página principal.
+ * @returns {Promise<void>} Resolución tras actualizar el catálogo.
+ */
 async function loadFestivals() {
     const grid = document.querySelector("#festivalGrid");
     grid.innerHTML = '<div class="loading-card">Cargando festivales...</div>';
@@ -47,12 +40,12 @@ async function loadFestivals() {
         const festivals = response.data || [];
         state.festivals = festivals;
         if (!festivals.length) {
-            grid.innerHTML = '<div class="empty-state"><strong>No hay festivales publicados</strong><p>Vuelve a intentarlo cuando el gestor publique el siguiente evento.</p></div>';
+            grid.innerHTML = '<div class="empty-state"><strong>No hay festivales publicados</strong><p>Los próximos eventos aparecerán aquí.</p></div>';
             renderGlobe([]);
             return;
         }
 
-        grid.innerHTML = festivals.map((festival, index) => `
+        grid.innerHTML = festivals.map(/** Genera la tarjeta de cada festival. */ (festival, index) => `
             <article class="festival-card" id="festival-${festival.id}">
                 <div class="festival-card__image">
                     <img src="${escapeHtml(festival.imagenUrl || assets[index % assets.length])}" alt="${escapeHtml(festival.nombre)}">
@@ -70,8 +63,8 @@ async function loadFestivals() {
     } catch (error) {
         grid.innerHTML = `
             <div class="empty-state empty-state--error">
-                <strong>No se pudo conectar con el catálogo</strong>
-                <p>Comprueba que el microservicio de festivales esté iniciado y que el puerto configurado coincida con el gateway.</p>
+                <strong>No se pudo cargar el catálogo de festivales</strong>
+                <p>Comprueba tu conexión e inténtalo de nuevo.</p>
                 <button class="btn btn--ghost" type="button" id="retryFestivals">Reintentar</button>
             </div>
         `;
@@ -79,6 +72,10 @@ async function loadFestivals() {
     }
 }
 
+/**
+ * Carga y presenta el catálogo público de artistas.
+ * @returns {Promise<void>} Resolución tras actualizar el catálogo.
+ */
 async function loadArtists() {
     const grid = document.querySelector("#artistGrid");
     try {
@@ -96,7 +93,7 @@ async function loadArtists() {
             `;
             return;
         }
-        grid.innerHTML = artists.map(artist => {
+        grid.innerHTML = artists.map(/** Construye la ficha enlazada de cada artista. */ artist => {
             const name = artist.nombre || artist.name || "Artista";
             const image = artist.imagen || artist.imageUrl || artist.image || "images/logoPrincipal.png";
             const detailUrl = artist.id
@@ -124,12 +121,21 @@ async function loadArtists() {
     }
 }
 
+/**
+ * Formatea un importe según las convenciones españolas.
+ * @param {number|string} value Importe que se va a mostrar.
+ * @returns {string} Importe formateado o guion si no es válido.
+ */
 function formatMoney(value) {
     const amount = Number(value);
     if (!Number.isFinite(amount)) return "—";
     return new Intl.NumberFormat("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount);
 }
 
+/**
+ * Carga una selección priorizada de espacios para la portada.
+ * @returns {Promise<void>} Resolución tras actualizar la vista previa.
+ */
 async function loadGroundsPreview() {
     const grid = document.querySelector("#groundHomeGrid");
     if (!grid) return;
@@ -142,19 +148,19 @@ async function loadGroundsPreview() {
             grid.innerHTML = `
                 <div class="empty-state empty-state--wide">
                     <strong>Aún no hay espacios publicados</strong>
-                    <p>Cuando el Gestor de Espacios publique recintos aparecerán aquí.</p>
+                    <p>Los nuevos espacios aparecerán aquí cuando estén disponibles.</p>
                 </div>
             `;
             return;
         }
 
         const order = { disponible: 0, reservado: 1, ocupado: 2 };
-        const priority = ground => order[String(ground.estado || "").toLowerCase()] ?? 3;
+        const priority = /** Asigna prioridad según la disponibilidad del espacio. */ ground => order[String(ground.estado || "").toLowerCase()] ?? 3;
         const preview = [...list]
-            .sort((a, b) => priority(a) - priority(b) || Number(a.precio) - Number(b.precio))
+            .sort(/** Ordena por disponibilidad y, después, por precio. */ (a, b) => priority(a) - priority(b) || Number(a.precio) - Number(b.precio))
             .slice(0, 3);
 
-        grid.innerHTML = preview.map(ground => {
+        grid.innerHTML = preview.map(/** Construye la tarjeta de cada espacio destacado. */ ground => {
             const status = String(ground.estado || "").toLowerCase();
             const services = Array.isArray(ground.servicios_incluidos) ? ground.servicios_incluidos.slice(0, 2) : [];
             return `
@@ -167,7 +173,7 @@ async function loadGroundsPreview() {
                     </div>
                     <h3>${escapeHtml(ground.tipo || "Espacio")}</h3>
                     <p class="ground-home-card__meta">${escapeHtml(ground.ubicacion || "Ubicación por confirmar")} · ${escapeHtml(ground.dimensiones || "Dimensiones por confirmar")}</p>
-                    ${services.length ? `<ul class="ground-services">${services.map(service => `<li class="ground-service">${escapeHtml(service)}</li>`).join("")}</ul>` : ""}
+                    ${services.length ? `<ul class="ground-services">${services.map(/** Escapa y representa cada servicio. */ service => `<li class="ground-service">${escapeHtml(service)}</li>`).join("")}</ul>` : ""}
                     <div class="ground-home-card__footer">
                         <strong>${escapeHtml(formatMoney(ground.precio))} €</strong>
                         <a class="btn btn--ghost btn--small" href="/recintos.html?id=${encodeURIComponent(ground.id)}">Ver espacio</a>
@@ -179,25 +185,34 @@ async function loadGroundsPreview() {
         grid.innerHTML = `
             <div class="empty-state empty-state--wide empty-state--error">
                 <strong>No se pudo cargar el mapa de espacios</strong>
-                <p>El Gestor de Espacios no responde. Puedes consultar el catálogo completo en la página de recintos.</p>
+                <p>Puedes consultar el catálogo completo en la página de recintos.</p>
                 <a class="btn btn--ghost" href="/recintos.html">Ir a recintos</a>
             </div>
         `;
     }
 }
 
+/**
+ * Garantiza que la biblioteca Globe.gl esté disponible antes de usarla.
+ * @returns {Promise<void>} Resolución al cargar la biblioteca.
+ */
 async function ensureGlobeLibrary() {
     if (window.Globe) return;
-    await new Promise((resolve, reject) => {
+    await new Promise(/** Carga el script externo y comunica su resultado. */ (resolve, reject) => {
         const script = document.createElement("script");
         script.src = "https://unpkg.com/globe.gl";
         script.async = true;
         script.onload = resolve;
-        script.onerror = () => reject(new Error("No se pudo cargar globe.gl"));
+        script.onerror = /** Rechaza la carga cuando falla el recurso externo. */ () => reject(new Error("No se pudo cargar globe.gl"));
         document.head.appendChild(script);
     });
 }
 
+/**
+ * Representa en el globo los festivales con coordenadas válidas.
+ * @param {Array<Object>} festivals Festivales que se mostrarán.
+ * @returns {Promise<void>} Resolución tras inicializar o descartar el mapa.
+ */
 async function renderGlobe(festivals) {
     const globe = document.querySelector("#festivalGlobe");
     if (!globe) return;
@@ -209,8 +224,8 @@ async function renderGlobe(festivals) {
     }
 
     const points = festivals
-        .filter(festival => Number.isFinite(Number(festival.ubicacion?.latitud)) && Number.isFinite(Number(festival.ubicacion?.longitud)))
-        .map(festival => ({
+        .filter(/** Conserva los festivales con coordenadas numéricas válidas. */ festival => Number.isFinite(Number(festival.ubicacion?.latitud)) && Number.isFinite(Number(festival.ubicacion?.longitud)))
+        .map(/** Adapta cada festival al formato de puntos del globo. */ festival => ({
             lat: Number(festival.ubicacion.latitud),
             lng: Number(festival.ubicacion.longitud),
             name: festival.nombre,
@@ -218,16 +233,16 @@ async function renderGlobe(festivals) {
             image: festival.imagenUrl || "images/riverland.png"
         }));
 
-    const pinElement = point => {
+    const pinElement = /** Crea el botón interactivo de un punto geográfico. */ point => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "festival-globe-pin";
         button.title = point.name;
         button.setAttribute("aria-label", `Ver ${point.name}`);
         button.innerHTML = `<img src="${escapeHtml(point.image)}" alt=""><span class="festival-globe-pin-line"></span><span class="festival-globe-pin-dot"></span>`;
-        button.addEventListener("pointerdown", event => event.stopPropagation());
-        button.addEventListener("mousedown", event => event.stopPropagation());
-        button.addEventListener("click", () => {
+        button.addEventListener("pointerdown", /** Evita que el arrastre del globo capture el puntero del botón. */ event => event.stopPropagation());
+        button.addEventListener("mousedown", /** Evita que el arrastre del globo capture el ratón del botón. */ event => event.stopPropagation());
+        button.addEventListener("click", /** Navega a la ficha del festival seleccionado. */ () => {
             location.href = `/festivales.html?id=${encodeURIComponent(point.id)}`;
         });
         return button;
@@ -244,10 +259,19 @@ async function renderGlobe(festivals) {
         .atmosphereColor("#55e6ff")
         .atmosphereAltitude(0.15)
         .htmlElementsData(points)
-        .htmlLat(point => point.lat)
-        .htmlLng(point => point.lng)
-        .htmlAltitude(() => 0.08)
-        .htmlElement(pinElement);
+        .htmlLat(/** Obtiene la latitud del punto representado. */ point => point.lat)
+        .htmlLng(/** Obtiene la longitud del punto representado. */ point => point.lng)
+        .htmlAltitude(/** Sitúa el marcador HTML sobre la superficie del globo. */ () => 0.08)
+        .htmlElement(pinElement)
+        .pointsData(points)
+        .pointLat(/** Obtiene la latitud del punto representado. */ point => point.lat)
+        .pointLng(/** Obtiene la longitud del punto representado. */ point => point.lng)
+        .pointAltitude(/** Sitúa el punto sobre la superficie del globo. */ () => 0.08)
+        .pointRadius(/** Define el radio de los puntos del mapa. */ () => 1.2)
+        .pointColor(/** Aplica el color de los puntos del mapa. */ () => "#d8ff3e")
+        .onPointClick(/** Abre la ficha del festival seleccionado en el mapa. */ point => {
+            location.href = `/festivales.html?id=${encodeURIComponent(point.id)}`;
+        });
 
     const controls = globeInstance.controls();
     controls.autoRotate = true;
@@ -258,9 +282,13 @@ async function renderGlobe(festivals) {
     globeInstance.pointOfView({ lat: 30, lng: -35, altitude: 2.1 }, 0);
 }
 
+/**
+ * Añade un producto o pase al carrito y actualiza la interfaz.
+ * @param {Object} item Elemento que se incorpora al carrito.
+ */
 function addToCart(item) {
     const itemKey = item.productId || item.passId;
-    const existing = state.cart.find(product => (product.productId || product.passId) === itemKey);
+    const existing = state.cart.find(/** Busca si el artículo ya está en el carrito. */ product => (product.productId || product.passId) === itemKey);
     if (existing) existing.quantity += 1;
     else state.cart.push(item);
     persistCart();
@@ -268,6 +296,10 @@ function addToCart(item) {
     showToast(`${item.name} añadido al carrito`);
 }
 
+/**
+ * Obtiene el identificador de usuario a partir del token guardado.
+ * @returns {?string} Identificador decodificado o token disponible.
+ */
 function currentUserId() {
     if (!state.token) return null;
     try {
@@ -281,24 +313,27 @@ function currentUserId() {
     }
 }
 
+/** Ajusta el enlace de cuenta según la sesión almacenada. */
 function updateAccountLink() {
     const link = document.querySelector("#accountLink");
     if (link) link.href = state.token ? "/pedidos.html" : "/cuenta";
 }
 
+/** Guarda el carrito local y vuelve a representarlo. */
 function persistCart() {
     localStorage.setItem("subsonic-cart", JSON.stringify(state.cart));
     renderCart();
 }
 
+/** Actualiza el contenido, el total y los controles del carrito. */
 function renderCart() {
-    const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);
+    const count = state.cart.reduce(/** Suma las unidades de las líneas del carrito. */ (sum, item) => sum + item.quantity, 0);
     document.querySelector("#cartCount").textContent = count;
     const items = document.querySelector("#cartItems");
     if (!state.cart.length) {
         items.innerHTML = '<div class="empty-state empty-state--wide">Tu carrito está vacío.</div>';
     } else {
-        items.innerHTML = state.cart.map((item, index) => `
+        items.innerHTML = state.cart.map(/** Construye el marcado de una línea del carrito. */ (item, index) => `
             <article class="cart-item">
                 <div>
                     <strong>${escapeHtml(item.name)}</strong>
@@ -315,10 +350,10 @@ function renderCart() {
     }
 
     document.querySelector("#cartTotal").textContent =
-        `${state.cart.reduce((sum, item) => sum + item.price * item.quantity, 0).toLocaleString("es-ES")} €`;
+        `${state.cart.reduce(/** Calcula el valor total del carrito. */ (sum, item) => sum + item.price * item.quantity, 0).toLocaleString("es-ES")} €`;
 
-    document.querySelectorAll("[data-cart-action]").forEach(button => {
-        button.addEventListener("click", () => {
+    document.querySelectorAll("[data-cart-action]").forEach(/** Registra los controles de cada línea del carrito. */ button => {
+        button.addEventListener("click", /** Actualiza la cantidad o elimina la línea seleccionada. */ () => {
             const index = Number(button.dataset.index);
             if (button.dataset.cartAction === "plus") state.cart[index].quantity += 1;
             else state.cart[index].quantity -= 1;
@@ -328,84 +363,42 @@ function renderCart() {
     });
 }
 
+/**
+ * Muestra un diálogo modal y actualiza su estado accesible.
+ * @param {string} id Identificador del elemento modal.
+ */
 function openModal(id) {
     const modal = document.querySelector(`#${id}`);
     modal.classList.add("modal--open");
     modal.setAttribute("aria-hidden", "false");
 }
 
+/**
+ * Oculta un diálogo modal y actualiza su estado accesible.
+ * @param {string} id Identificador del elemento modal.
+ */
 function closeModal(id) {
     const modal = document.querySelector(`#${id}`);
     modal.classList.remove("modal--open");
     modal.setAttribute("aria-hidden", "true");
 }
 
+/**
+ * Muestra un aviso temporal.
+ * @param {string} message Texto del aviso.
+ */
 function showToast(message) {
     const toast = document.querySelector("#toast");
     toast.textContent = message;
     toast.classList.add("toast--visible");
-    window.setTimeout(() => toast.classList.remove("toast--visible"), 2600);
+    window.setTimeout(/** Oculta el aviso tras su tiempo de presentación. */ () => toast.classList.remove("toast--visible"), 2600);
 }
 
-async function checkout() {
-    if (!state.cart.length) return showToast("El carrito está vacío");
-    if (!state.token) {
-        closeModal("cartModal");
-        openModal("accountModal");
-        showToast("Inicia sesión para finalizar la compra");
-        return;
-    }
-
-    const unsupported = state.cart.filter(item => !item.productId && item.passId);
-    if (unsupported.length) {
-        closeModal("cartModal");
-        showToast("Los pases del cartel se compran desde la tienda oficial");
-        window.setTimeout(() => location.href = "/tienda.html", 900);
-        return;
-    }
-
-    const headers = {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${state.token}`
-    };
-    const userId = currentUserId();
-    if (userId) headers["X-User-Id"] = userId;
-
-    try {
-        const response = await fetch("/api/gateway/orders", {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
-                lineas: state.cart.map(item => {
-                    const line = {
-                        productoId: item.productId || item.passId,
-                        cantidad: item.quantity
-                    };
-                    if (item.eventId) line.eventoId = item.eventId;
-                    if (item.paseId) line.paseId = item.paseId;
-                    return line;
-                })
-            })
-        });
-        const result = await response.json().catch(() => null);
-        if (!response.ok) {
-            if (response.status === 401) {
-                state.token = null;
-                localStorage.removeItem("subsonic-token");
-                closeModal("cartModal");
-                openModal("accountModal");
-            }
-            throw new Error(result?.mensaje || result?.message || result?.detail || `Error ${response.status}`);
-        }
-        state.cart = [];
-        persistCart();
-        closeModal("cartModal");
-        showToast(`Pedido ${result?.id || ""} registrado correctamente`);
-    } catch (error) {
-        showToast(error.message || "No se pudo registrar el pedido");
-    }
-}
-
+/**
+ * Envía las credenciales del formulario e inicia la sesión.
+ * @param {SubmitEvent} event Evento de envío del formulario.
+ * @returns {Promise<void>} Resolución al completar el intento de acceso.
+ */
 async function login(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -427,25 +420,34 @@ async function login(event) {
         localStorage.setItem("subsonic-token", state.token);
         updateAccountLink();
         message.textContent = "Sesión iniciada";
-        window.setTimeout(() => closeModal("accountModal"), 500);
+        window.setTimeout(/** Cierra el diálogo tras confirmar el acceso. */ () => closeModal("accountModal"), 500);
+        window.Subsonic.resumeCheckout();
     } catch (error) {
         message.textContent = error.message;
     }
 }
 
-document.querySelector("#cartButton").addEventListener("click", () => openModal("cartModal"));
-document.querySelector("#checkoutButton").addEventListener("click", checkout);
-document.querySelector("#loginForm").addEventListener("submit", login);
-document.querySelectorAll("[data-close-modal]").forEach(button => {
-    button.addEventListener("click", () => closeModal(button.dataset.closeModal));
+document.querySelector("#cartButton").addEventListener("click", /** Sincroniza y abre el carrito. */ () => {
+    state.cart = window.Subsonic.readCart();
+    renderCart();
+    openModal("cartModal");
 });
-document.querySelector("#togglePassword").addEventListener("click", event => {
+document.querySelector("#loginForm").addEventListener("submit", login);
+document.querySelectorAll("[data-close-modal]").forEach(/** Registra los botones de cierre de modal. */ button => {
+    button.addEventListener("click", /** Cierra el modal indicado por el control. */ () => closeModal(button.dataset.closeModal));
+});
+document.querySelector("#togglePassword").addEventListener("click", /** Alterna la visibilidad de la contraseña del formulario. */ event => {
     const password = document.querySelector("#loginPassword");
     const image = event.currentTarget.querySelector("img");
     password.type = password.type === "password" ? "text" : "password";
     image.src = password.type === "password" ? "images/OjoCerrado.png" : "images/OjoAbierto.png";
 });
 
+window.addEventListener("subsonic:cart-updated", /** Sincroniza la vista con los cambios compartidos del carrito. */ () => {
+    state.cart = window.Subsonic.readCart();
+    renderCart();
+});
+window.Subsonic.initCheckout();
 renderCart();
 updateAccountLink();
 loadFestivals();

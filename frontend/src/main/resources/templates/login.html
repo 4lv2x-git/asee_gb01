@@ -18,8 +18,8 @@
 
             <ul class="auth-benefits">
                 <li><strong>01</strong><span>Compra y gestiona tus abonos con una sola cuenta.</span></li>
-                <li><strong>02</strong><span>Los proveedores pueden mantener sus datos de servicio al día.</span></li>
-                <li><strong>03</strong><span>El equipo de administración modera y da soporte a todas las cuentas.</span></li>
+                <li><strong>02</strong><span>Los proveedores publican merchandising y reservan espacios del festival.</span></li>
+                <li><strong>03</strong><span>El gestor administra festivales, catálogo, artistas y usuarios.</span></li>
             </ul>
         </section>
 
@@ -29,15 +29,12 @@
                     <span class="active-session__dot" aria-hidden="true"></span>
                     <p>
                         Sesión iniciada como <strong th:text="${sesionActiva.nombre}">tu cuenta</strong>.
-                        Puedes continuar o entrar con otra cuenta.
+                        Puedes continuar con tu cuenta o gestionar tu perfil.
                     </p>
                 </div>
                 <div class="active-session__actions">
-                    <a class="btn btn--ghost btn--small" th:if="${sesionActiva.rol == 'admin'}" th:href="@{/admin}">Continuar</a>
-                    <a class="btn btn--ghost btn--small" th:unless="${sesionActiva.rol == 'admin'}" th:href="@{/perfil}">Continuar</a>
-                    <form th:action="@{/logout}" method="post">
-                        <button class="btn btn--ghost btn--small" type="submit">Cerrar sesión</button>
-                    </form>
+                    <a class="btn btn--ghost btn--small" th:if="${sesionActiva.esAdmin()}" th:href="@{/admin}">Continuar</a>
+                    <a class="btn btn--ghost btn--small" th:unless="${sesionActiva.esAdmin()}" th:href="@{/perfil}">Continuar</a>
                 </div>
             </div>
 
@@ -97,7 +94,7 @@
             <section class="tab-panel" th:if="${vista == 'registro'}" aria-labelledby="register-title">
                 <header class="panel-head">
                     <h2 id="register-title">Crear cuenta</h2>
-                    <p>Regístrate como cliente o como proveedor de servicios del festival.</p>
+                    <p>Regístrate como cliente o proveedor. Las cuentas de gestor las habilita el equipo del festival.</p>
                 </header>
 
                 <form class="form" th:action="@{/registro}" th:object="${registroForm}" method="post" novalidate>
@@ -164,18 +161,25 @@
                         <div class="provider-fields">
                             <div class="form-grid">
                                 <div class="field form-grid__full">
+                                    <label for="register-company">Nombre de la empresa</label>
+                                    <input id="register-company" type="text" th:field="*{empresa}"
+                                           maxlength="200" autocomplete="organization"
+                                           placeholder="El nombre que verán los clientes">
+                                    <p class="field__hint">Aparecerá en la tienda junto a tus productos.</p>
+                                    <p class="field__error" th:if="${#fields.hasErrors('empresa')}" th:errors="*{empresa}">Indica el nombre de tu empresa.</p>
+                                </div>
+                                <div class="field form-grid__full">
                                     <label for="register-service">Tipo de servicio</label>
-                                    <input id="register-service" type="text" th:field="*{tipoServicio}"
-                                           th:errorclass="is-invalid" list="service-types"
-                                           placeholder="Ej. comida, sonido, merchandising" autocomplete="off">
-                                    <datalist id="service-types">
-                                        <option value="comida"></option>
-                                        <option value="bebida"></option>
-                                        <option value="merchandising"></option>
-                                        <option value="sonido"></option>
-                                        <option value="iluminación"></option>
-                                        <option value="otro"></option>
-                                    </datalist>
+                                    <select id="register-service" th:field="*{tipoServicio}"
+                                            th:errorclass="is-invalid">
+                                        <option value="">Selecciona un tipo de servicio</option>
+                                        <option value="comida">Comida</option>
+                                        <option value="bebida">Bebida</option>
+                                        <option value="merchandising">Merchandising</option>
+                                        <option value="sonido">Sonido</option>
+                                        <option value="iluminación">Iluminación</option>
+                                        <option value="otro">Otro</option>
+                                    </select>
                                     <p class="field__error" th:if="${#fields.hasErrors('tipoServicio')}" th:errors="*{tipoServicio}">Indica el tipo de servicio.</p>
                                 </div>
 

@@ -34,6 +34,12 @@ public class UsuariosAuthClient {
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
 
+    /**
+     * Crea una instancia de {@code UsuariosAuthClient} con los valores especificados.
+     *
+     * @param baseUrl URL base del servicio remoto.
+     * @param objectMapper Conversor Jackson usado para serializar o deserializar JSON.
+     */
     public UsuariosAuthClient(
             @Value("${subsonic.users-auth.url:http://localhost:8000}") String baseUrl,
             ObjectMapper objectMapper) {
@@ -49,6 +55,14 @@ public class UsuariosAuthClient {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * Ejecuta la operación de usuarios auth solicitada.
+     *
+     * @param correo Direcci?n de correo electr?nico asociada a la cuenta.
+     * @param password Contrase?a actual o nueva que se valida en la solicitud.
+     *
+     * @return resultado de la operación de usuarios auth.
+     */
     public TokenResponse login(String correo, String password) {
         return ejecutar(() -> restClient.post()
                 .uri("/v1/auth/login")
@@ -57,6 +71,11 @@ public class UsuariosAuthClient {
                 .body(TokenResponse.class));
     }
 
+    /**
+     * Ejecuta la operación de usuarios auth solicitada.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     */
     public void logout(String token) {
         ejecutar(() -> {
             restClient.post()
@@ -68,11 +87,25 @@ public class UsuariosAuthClient {
         });
     }
 
+    /**
+     * Ejecuta la operación de usuarios auth solicitada.
+     *
+     * @param nombre Nombre visible de la cuenta, producto o recurso.
+     * @param correo Direcci?n de correo electr?nico asociada a la cuenta.
+     * @param password Contrase?a actual o nueva que se valida en la solicitud.
+     * @param rol Rol de acceso que se verifica o asigna al usuario.
+     * @param empresa Nombre de la empresa del proveedor.
+     * @param tipoServicio Categor?a del servicio que ofrece el proveedor.
+     * @param descripcionServicio Descripci?n del servicio que ofrece el proveedor.
+     *
+     * @return resultado de la operación de usuarios auth.
+     */
     public Usuario registrar(
             String nombre,
             String correo,
             String password,
             String rol,
+            String empresa,
             String tipoServicio,
             String descripcionServicio) {
         Map<String, Object> cuerpo = new HashMap<>();
@@ -80,6 +113,7 @@ public class UsuariosAuthClient {
         cuerpo.put("correo", correo);
         cuerpo.put("password", password);
         cuerpo.put("rol", rol);
+        cuerpo.put("empresa", empresa);
         cuerpo.put("tipoServicio", tipoServicio);
         cuerpo.put("descripcionServicio", descripcionServicio);
         return ejecutar(() -> restClient.post()
@@ -89,6 +123,11 @@ public class UsuariosAuthClient {
                 .body(Usuario.class));
     }
 
+    /**
+     * Recupera la operación de contraseña.
+     *
+     * @param correo Direcci?n de correo electr?nico asociada a la cuenta.
+     */
     public void recuperarPassword(String correo) {
         ejecutar(() -> {
             restClient.post()
@@ -100,6 +139,12 @@ public class UsuariosAuthClient {
         });
     }
 
+    /**
+     * Restablece la operación de contraseña.
+     *
+     * @param codigo C?digo de verificaci?n o de resultado asociado a la operaci?n.
+     * @param nuevaPassword Contrase?a que se guardar? tras validar la recuperaci?n.
+     */
     public void restablecerPassword(String codigo, String nuevaPassword) {
         ejecutar(() -> {
             restClient.post()
@@ -111,6 +156,13 @@ public class UsuariosAuthClient {
         });
     }
 
+    /**
+     * Verifica la operación de correo electrónico.
+     *
+     * @param codigo C?digo de verificaci?n o de resultado asociado a la operaci?n.
+     *
+     * @return resultado de la operación de usuarios auth.
+     */
     public Usuario verificarCorreo(String codigo) {
         return ejecutar(() -> restClient.post()
                 .uri("/v1/auth/verify-email")
@@ -119,6 +171,13 @@ public class UsuariosAuthClient {
                 .body(Usuario.class));
     }
 
+    /**
+     * Ejecuta la operación de usuarios auth solicitada.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     *
+     * @return resultado de la operación de usuarios auth.
+     */
     public Usuario perfil(String token) {
         return ejecutar(() -> restClient.get()
                 .uri("/v1/usuarios/perfil")
@@ -127,6 +186,14 @@ public class UsuariosAuthClient {
                 .body(Usuario.class));
     }
 
+    /**
+     * Actualiza la operación de perfil.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     * @param datos Datos recibidos para consultar o actualizar el recurso.
+     *
+     * @return resultado de la operación de usuarios auth.
+     */
     public Usuario actualizarPerfil(String token, DatosPerfil datos) {
         return ejecutar(() -> restClient.patch()
                 .uri("/v1/usuarios/perfil")
@@ -136,6 +203,11 @@ public class UsuariosAuthClient {
                 .body(Usuario.class));
     }
 
+    /**
+     * Elimina la operación de perfil.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     */
     public void eliminarPerfil(String token) {
         ejecutar(() -> {
             restClient.delete()
@@ -147,6 +219,13 @@ public class UsuariosAuthClient {
         });
     }
 
+    /**
+     * Lista la operación de usuarios.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     *
+     * @return elementos que cumplen los criterios de consulta.
+     */
     public List<Usuario> listarUsuarios(String token) {
         return ejecutar(() -> restClient.get()
                 .uri("/v1/usuarios/admin")
@@ -156,6 +235,15 @@ public class UsuariosAuthClient {
                 }));
     }
 
+    /**
+     * Actualiza la operación de usuario.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param datos Datos recibidos para consultar o actualizar el recurso.
+     *
+     * @return resultado de la operación de usuarios auth.
+     */
     public Usuario actualizarUsuario(String token, String id, DatosPerfil datos) {
         return ejecutar(() -> restClient.put()
                 .uri("/v1/usuarios/admin/{id}", id)
@@ -165,6 +253,15 @@ public class UsuariosAuthClient {
                 .body(Usuario.class));
     }
 
+    /**
+     * Cambia la operación de estado.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param estado Estado actual o estado solicitado del recurso, seg?n la operaci?n.
+     *
+     * @return resultado de la operación de usuarios auth.
+     */
     public Usuario cambiarEstado(String token, String id, String estado) {
         return ejecutar(() -> restClient.patch()
                 .uri("/v1/usuarios/admin/{id}/estado", id)
@@ -174,6 +271,13 @@ public class UsuariosAuthClient {
                 .body(Usuario.class));
     }
 
+    /**
+     * Restablece la operación de contraseña de usuario.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param nuevaPassword Contrase?a que se guardar? tras validar la recuperaci?n.
+     */
     public void restablecerPasswordDeUsuario(String token, String id, String nuevaPassword) {
         ejecutar(() -> {
             restClient.put()
@@ -186,6 +290,12 @@ public class UsuariosAuthClient {
         });
     }
 
+    /**
+     * Elimina la operación de usuario.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     */
     public void eliminarUsuario(String token, String id) {
         ejecutar(() -> {
             restClient.delete()
@@ -197,6 +307,15 @@ public class UsuariosAuthClient {
         });
     }
 
+    /**
+     * Ejecuta la operación de usuarios auth solicitada.
+     *
+     * @param llamada Solicitud remota que se ejecuta en el microservicio.
+     *
+     * @return resultado de la operación de usuarios auth.
+     *
+     * @throws UsuariosAuthException si falla la comunicación con el servicio de autenticación.
+     */
     private <T> T ejecutar(Supplier<T> llamada) {
         try {
             return llamada.get();
@@ -207,6 +326,13 @@ public class UsuariosAuthClient {
         }
     }
 
+    /**
+     * Gestiona la operación de de error.
+     *
+     * @param ex Excepci?n capturada cuyo estado y mensaje se convierten en respuesta.
+     *
+     * @return texto resultante de la operación.
+     */
     private String mensajeDeError(RestClientResponseException ex) {
         String cuerpo = ex.getResponseBodyAsString();
         if (cuerpo != null && !cuerpo.isBlank()) {
@@ -240,6 +366,13 @@ public class UsuariosAuthClient {
         };
     }
 
+    /**
+     * Gestiona la operación de de.
+     *
+     * @param error Error capturado que se convierte en una respuesta controlada.
+     *
+     * @return texto resultante de la operación.
+     */
     private static String campoDe(JsonNode error) {
         JsonNode ubicacion = error.get("loc");
         String campo = "";
@@ -253,6 +386,14 @@ public class UsuariosAuthClient {
         return campo;
     }
 
+    /**
+     * Gestiona la operación de de validacion.
+     *
+     * @param campo Nombre del campo que produjo el error de validaci?n.
+     * @param mensajeTecnico Detalle t?cnico del fallo, destinado al registro interno.
+     *
+     * @return texto resultante de la operación.
+     */
     private static String mensajeDeValidacion(String campo, String mensajeTecnico) {
         String tecnico = mensajeTecnico == null ? "" : mensajeTecnico.toLowerCase();
         if (tecnico.contains("valid email")) {
@@ -272,24 +413,49 @@ public class UsuariosAuthClient {
             case "password", "nuevaPassword" -> "La contraseña debe tener al menos 8 caracteres.";
             case "codigo" -> "El código no es válido o ha caducado.";
             case "nombre" -> "El nombre es obligatorio.";
+            case "empresa" -> "Indica el nombre de tu empresa.";
             case "tipoServicio" -> "Indica el tipo de servicio.";
             default -> "Revisa los datos del formulario.";
         };
     }
 
+    /**
+     * Ejecuta la operación de usuarios auth solicitada.
+     *
+     * @param token Token de autenticaci?n que identifica la sesi?n del usuario.
+     *
+     * @return texto resultante de la operación.
+     */
     private static String portador(String token) {
         return "Bearer " + token;
     }
 
+    /**
+     * Gestiona la operación de perfil.
+     *
+     * @param datos Datos recibidos para consultar o actualizar el recurso.
+     *
+     * @return resultado de la operación de usuarios auth.
+     */
     private static Map<String, Object> cuerpoPerfil(DatosPerfil datos) {
         Map<String, Object> cuerpo = new HashMap<>();
         cuerpo.put("nombre", datos.nombre());
         cuerpo.put("direccion", datos.direccion());
+        if (datos.empresa() != null) {
+            cuerpo.put("empresa", datos.empresa());
+        }
         cuerpo.put("tipoServicio", datos.tipoServicio());
         cuerpo.put("descripcionServicio", datos.descripcionServicio());
         return cuerpo;
     }
 
+    /**
+     * Elimina la barra final de la ruta indicada, si existe.
+     *
+     * @param valor Valor que se valida o se asigna al campo correspondiente.
+     *
+     * @return texto resultante de la operación.
+     */
     private static String sinBarraFinal(String valor) {
         String resultado = valor == null || valor.isBlank() ? "http://localhost:8000" : valor.trim();
         while (resultado.endsWith("/")) {
@@ -298,11 +464,32 @@ public class UsuariosAuthClient {
         return resultado;
     }
 
-    /** Datos editables de un usuario (perfil propio o edicion desde administracion). */
+    /**
+     * Datos editables de un usuario (perfil propio o edición desde administración).
+     *
+     * @param nombre nombre que se mostrará en el perfil
+     * @param direccion dirección asociada al usuario
+     * @param empresa empresa asociada al usuario, si corresponde
+     * @param tipoServicio tipo de servicio ofrecido por el usuario
+     * @param descripcionServicio descripción del servicio ofrecido
+     */
     public record DatosPerfil(
             String nombre,
             String direccion,
+            String empresa,
             String tipoServicio,
             String descripcionServicio) {
+
+        /**
+         * Crea una instancia de {@code DatosPerfil} con los valores especificados.
+         *
+         * @param nombre Nombre visible de la cuenta, producto o recurso.
+         * @param direccion Direcci?n postal asociada al perfil de usuario.
+         * @param tipoServicio Categor?a del servicio que ofrece el proveedor.
+         * @param descripcionServicio Descripci?n del servicio que ofrece el proveedor.
+         */
+        public DatosPerfil(String nombre, String direccion, String tipoServicio, String descripcionServicio) {
+            this(nombre, direccion, null, tipoServicio, descripcionServicio);
+        }
     }
 }

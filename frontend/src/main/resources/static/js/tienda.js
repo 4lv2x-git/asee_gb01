@@ -8,7 +8,7 @@ const {
     toast,
     openModal,
     closeModal,
-    getToken,
+    currentUserRole,
     initModalCloseButtons,
     initLoginModal,
     initHeader
@@ -19,9 +19,10 @@ const state = {
     category: "todos",
     query: "",
     sort: "relevancia",
+    ownerFilter: "todos",
+    ownProductIds: new Set(),
     cart: readCart(),
-    quantities: {},
-    pendingCheckout: false
+    quantities: {}
 };
 
 const productImages = {
@@ -30,16 +31,32 @@ const productImages = {
     merchandising: ["images/logoPrincipal.png"]
 };
 
+/**
+ * Selecciona la imagen del producto o una imagen predeterminada por tipo.
+ * @param {Object} product Producto que se va a representar.
+ * @param {number} index Posición del producto en el catálogo.
+ * @returns {string} Ruta de la imagen.
+ */
 function productImage(product, index) {
     if (product.imagenUrl) return product.imagenUrl;
     const images = productImages[String(product.tipo || "").toLowerCase()] || productImages.entrada;
     return images[index % images.length];
 }
 
+/**
+ * Indica si el producto es merchandising y necesita estilo de logotipo.
+ * @param {Object} product Producto que se comprueba.
+ * @returns {boolean} Si pertenece a merchandising.
+ */
 function isLogoProduct(product) {
     return String(product.tipo || "").toLowerCase() === "merchandising";
 }
 
+/**
+ * Resume la disponibilidad del producto para la interfaz.
+ * @param {number|string} stock Unidades disponibles.
+ * @returns {{text: string, className: string}} Etiqueta y clase de disponibilidad.
+ */
 function stockInfo(stock) {
     const value = Number(stock || 0);
     if (value <= 0) return { text: "Agotado", className: "product-card__stock--out" };
@@ -47,32 +64,62 @@ function stockInfo(stock) {
     return { text: `${value} disponibles`, className: "" };
 }
 
+/**
+ * Obtiene la cantidad seleccionada para un producto.
+ * @param {string} productId Identificador del producto.
+ * @returns {number} Cantidad seleccionada o uno.
+ */
 function getQuantity(productId) {
     return state.quantities[productId] || 1;
 }
 
+/**
+ * Guarda y refleja una cantidad limitada al stock del producto.
+ * @param {string} productId Identificador del producto.
+ * @param {number} quantity Cantidad solicitada.
+ * @param {number} max Cantidad máxima disponible.
+ */
 function setQuantity(productId, quantity, max) {
     state.quantities[productId] = Math.max(1, Math.min(Number(quantity), Math.max(1, Number(max || 1))));
     const element = document.querySelector(`[data-qty="${CSS.escape(productId)}"]`);
     if (element) element.textContent = state.quantities[productId];
 }
 
+/** Actualiza las métricas de productos, unidades y tipos. */
 function updateStats() {
-    const totalStock = state.products.reduce((sum, product) => sum + Number(product.stockDisponible || 0), 0);
-    const types = new Set(state.products.map(product => String(product.tipo || "").toLowerCase()));
+    const totalStock = state.products.reduce(/** Acumula las unidades disponibles de todos los productos. */ (sum, product) => sum + Number(product.stockDisponible || 0), 0);
+    const types = new Set(state.products.map(/** Obtiene el tipo normalizado de cada producto. */ product => String(product.tipo || "").toLowerCase()));
     document.querySelector("#statProducts").textContent = state.products.length;
     document.querySelector("#statStock").textContent = totalStock.toLocaleString("es-ES");
     document.querySelector("#statTypes").textContent = types.size;
 }
 
+/**
+ * Carga los productos de merchandising y los productos del proveedor actual.
+ * @returns {Promise<void>} Resolución tras actualizar el catálogo.
+ */
 async function loadProducts() {
     const grid = document.querySelector("#productGrid");
     grid.innerHTML = '<div class="loading-card loading-card--wide">Cargando catálogo...</div>';
 
     try {
-        const products = await api("/api/gateway/products");
-        state.products = Array.isArray(products) ? products : [];
-        state.products.forEach(product => {
+        await Promise.resolve(window.SubsonicSessionReady);
+        const isProvider = currentUserRole() === "proveedor";
+        const ownerFilter = document.querySelector("#storeOwnerFilterWrap");
+        ownerFilter.hidden = !isProvider;
+        if (!isProvider) state.ownerFilter = "todos";
+
+        const [products, ownProducts] = await Promise.all([
+            api("/api/gateway/products?tipo=merchandising"),
+            isProvider ? api("/api/gateway/products/mine") : Promise.resolve([])
+        ]);
+        state.ownProductIds = new Set(
+            Array.isArray(ownProducts) ? ownProducts.map(/** Normaliza los identificadores de productos propios. */ product => String(product.id)) : []
+        );
+        state.products = Array.isArray(products)
+            ? products.filter(/** Conserva únicamente el merchandising. */ product => String(product.tipo || "").toLowerCase() === "merchandising")
+            : [];
+        state.products.forEach(/** Inicializa la cantidad de cada producto. */ product => {
             state.quantities[product.id] = 1;
         });
         updateStats();
@@ -84,8 +131,8 @@ async function loadProducts() {
         document.querySelector("#storeCount").textContent = "Catálogo no disponible";
         grid.innerHTML = `
             <div class="empty-state empty-state--wide empty-state--error">
-                <strong>No se pudo conectar con el gestor de inventario</strong>
-                <p>Comprueba que el microservicio de inventario esté iniciado en el puerto 8081 y que el gateway pueda acceder a él.</p>
+                <strong>No se pudo cargar la tienda</strong>
+                <p>Comprueba tu conexión e inténtalo de nuevo.</p>
                 <button class="btn btn--ghost" type="button" id="retryProducts">Reintentar</button>
             </div>
         `;
@@ -93,16 +140,20 @@ async function loadProducts() {
     }
 }
 
+/**
+ * Filtra y ordena el catálogo según búsqueda, propietario y criterio elegido.
+ * @returns {Array<Object>} Productos que coinciden con los criterios.
+ */
 function filteredProducts() {
     const query = state.query.trim().toLowerCase();
-    let products = state.products.filter(product => {
-        const typeMatch = state.category === "todos" ||
-            String(product.tipo || "").toLowerCase() === state.category;
-        const text = `${product.nombre || ""} ${product.descripcion || ""}`.toLowerCase();
-        return typeMatch && (!query || text.includes(query));
+    let products = state.products.filter(/** Aplica el tipo, propietario y búsqueda al catálogo. */ product => {
+        const typeMatch = String(product.tipo || "").toLowerCase() === "merchandising";
+        const text = `${product.nombre || ""} ${product.descripcion || ""} ${product.empresaProveedor || ""}`.toLowerCase();
+        const ownerMatch = state.ownerFilter !== "mios" || state.ownProductIds.has(String(product.id));
+        return typeMatch && ownerMatch && (!query || text.includes(query));
     });
 
-    products = [...products].sort((a, b) => {
+    products = [...products].sort(/** Ordena según el criterio seleccionado por el usuario. */ (a, b) => {
         if (state.sort === "precio-asc") return Number(a.precio) - Number(b.precio);
         if (state.sort === "precio-desc") return Number(b.precio) - Number(a.precio);
         if (state.sort === "nombre") return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es");
@@ -111,6 +162,7 @@ function filteredProducts() {
     return products;
 }
 
+/** Representa el catálogo y enlaza las acciones de cada producto. */
 function renderProducts() {
     const grid = document.querySelector("#productGrid");
     const count = document.querySelector("#storeCount");
@@ -121,7 +173,12 @@ function renderProducts() {
         : "Sin resultados para los filtros seleccionados";
 
     if (!state.products.length) {
-        grid.innerHTML = '<div class="empty-state empty-state--wide"><strong>Catálogo vacío</strong><p>El gestor de inventario todavía no ha publicado productos.</p></div>';
+        grid.innerHTML = '<div class="empty-state empty-state--wide"><strong>Catálogo vacío</strong><p>Pronto encontrarás nuevos productos de merchandising.</p></div>';
+        return;
+    }
+
+    if (!products.length && state.ownerFilter === "mios") {
+        grid.innerHTML = '<div class="empty-state empty-state--wide"><strong>Aún no has publicado productos</strong><p>Publica merchandising desde tu área de proveedor para verlo aquí.</p><a class="btn btn--primary" href="/proveedor/productos">Publicar un producto</a></div>';
         return;
     }
 
@@ -130,7 +187,7 @@ function renderProducts() {
         return;
     }
 
-    grid.innerHTML = products.map((product, index) => {
+    grid.innerHTML = products.map(/** Construye la tarjeta con precio, stock y acciones. */ (product, index) => {
         const stock = Number(product.stockDisponible || 0);
         const info = stockInfo(stock);
         const quantity = getQuantity(product.id);
@@ -147,6 +204,7 @@ function renderProducts() {
                 <div class="product-card__body">
                     <p class="product-card__eyebrow">${escapeHtml(typeLabel(product.tipo))} · Subsonic Store</p>
                     <h3><button class="product-card__title-button" type="button" data-view-product="${escapeHtml(product.id)}">${escapeHtml(product.nombre)}</button></h3>
+                    <p class="product-card__seller">${escapeHtml(product.empresaProveedor || "Empresa no indicada")}</p>
                     <p class="product-card__description">${escapeHtml(product.descripcion || "Producto oficial de Subsonic Festival.")}</p>
                     <div class="product-card__footer">
                         <p class="product-card__price"><strong>${formatPrice(product.precio)}</strong><span>€</span></p>
@@ -168,10 +226,10 @@ function renderProducts() {
         `;
     }).join("");
 
-    document.querySelectorAll("[data-view-product]").forEach(element => {
-        element.addEventListener("click", () => openProductDetail(element.dataset.viewProduct));
+    document.querySelectorAll("[data-view-product]").forEach(/** Conecta los elementos que abren el detalle. */ element => {
+        element.addEventListener("click", /** Abre la ficha del producto elegido. */ () => openProductDetail(element.dataset.viewProduct));
         if (element.getAttribute("role") === "button") {
-            element.addEventListener("keydown", event => {
+            element.addEventListener("keydown", /** Permite abrir el detalle desde el teclado. */ event => {
                 if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     openProductDetail(element.dataset.viewProduct);
@@ -180,28 +238,32 @@ function renderProducts() {
         }
     });
 
-    document.querySelectorAll("[data-qty-plus]").forEach(button => {
-        button.addEventListener("click", () => {
-            const product = state.products.find(item => item.id === button.dataset.qtyPlus);
+    document.querySelectorAll("[data-qty-plus]").forEach(/** Conecta los controles para aumentar cantidad. */ button => {
+        button.addEventListener("click", /** Aumenta la cantidad dentro del stock disponible. */ () => {
+            const product = state.products.find(/** Recupera el producto asociado al control. */ item => item.id === button.dataset.qtyPlus);
             setQuantity(product.id, getQuantity(product.id) + 1, product.stockDisponible);
         });
     });
 
-    document.querySelectorAll("[data-qty-minus]").forEach(button => {
-        button.addEventListener("click", () => {
-            const product = state.products.find(item => item.id === button.dataset.qtyMinus);
+    document.querySelectorAll("[data-qty-minus]").forEach(/** Conecta los controles para reducir cantidad. */ button => {
+        button.addEventListener("click", /** Reduce la cantidad sin superar los límites. */ () => {
+            const product = state.products.find(/** Recupera el producto asociado al control. */ item => item.id === button.dataset.qtyMinus);
             setQuantity(product.id, getQuantity(product.id) - 1, product.stockDisponible);
         });
     });
 
-    document.querySelectorAll("[data-add-product]").forEach(button => {
-        button.addEventListener("click", () => {
-            const product = state.products.find(item => item.id === button.dataset.addProduct);
+    document.querySelectorAll("[data-add-product]").forEach(/** Conecta los botones de compra del catálogo. */ button => {
+        button.addEventListener("click", /** Añade al carrito la cantidad seleccionada. */ () => {
+            const product = state.products.find(/** Recupera el producto asociado al botón. */ item => item.id === button.dataset.addProduct);
             addProductToCart(product, getQuantity(product.id));
         });
     });
 }
 
+/**
+ * Obtiene y abre el detalle de un producto.
+ * @param {string} productId Identificador del producto.
+ */
 async function openProductDetail(productId) {
     try {
         const product = await api(`/api/gateway/products/${encodeURIComponent(productId)}`);
@@ -212,6 +274,10 @@ async function openProductDetail(productId) {
     }
 }
 
+/**
+ * Representa el detalle y las acciones de compra de un producto.
+ * @param {Object} product Producto que se mostrará.
+ */
 function renderProductDetail(product) {
     const stock = Number(product.stockDisponible || 0);
     const info = stockInfo(stock);
@@ -225,6 +291,7 @@ function renderProductDetail(product) {
             <span class="product-card__stock ${info.className}">${escapeHtml(info.text)}</span>
         </div>
         <p class="product-detail__eyebrow">${escapeHtml(typeLabel(product.tipo))} · ${escapeHtml(product.id)}</p>
+        <p class="product-detail__seller">Empresa: ${escapeHtml(product.empresaProveedor || "Empresa no indicada")}</p>
         <p class="product-detail__description">${escapeHtml(product.descripcion || "Producto oficial de Subsonic Festival.")}</p>
         <div class="product-detail__row">
             <div class="product-detail__price">
@@ -249,20 +316,25 @@ function renderProductDetail(product) {
     `;
 
     const quantityElement = document.querySelector("[data-detail-qty]");
-    document.querySelector("[data-detail-minus]").addEventListener("click", () => {
+    document.querySelector("[data-detail-minus]").addEventListener("click", /** Reduce la cantidad del detalle y actualiza su indicador. */ () => {
         setQuantity(product.id, getQuantity(product.id) - 1, stock);
         quantityElement.textContent = getQuantity(product.id);
     });
-    document.querySelector("[data-detail-plus]").addEventListener("click", () => {
+    document.querySelector("[data-detail-plus]").addEventListener("click", /** Aumenta la cantidad del detalle y actualiza su indicador. */ () => {
         setQuantity(product.id, getQuantity(product.id) + 1, stock);
         quantityElement.textContent = getQuantity(product.id);
     });
-    document.querySelector("[data-detail-add]").addEventListener("click", () => {
+    document.querySelector("[data-detail-add]").addEventListener("click", /** Añade el producto y cierra su detalle. */ () => {
         addProductToCart(product, getQuantity(product.id));
         closeModal("productModal");
     });
 }
 
+/**
+ * Valida el stock y añade o actualiza el producto en el carrito.
+ * @param {?Object} product Producto que se va a añadir.
+ * @param {number} quantity Cantidad solicitada.
+ */
 function addProductToCart(product, quantity) {
     if (!product) return;
     const stock = Number(product.stockDisponible || 0);
@@ -271,7 +343,7 @@ function addProductToCart(product, quantity) {
         return;
     }
 
-    const existing = state.cart.find(item => item.productId === product.id);
+    const existing = state.cart.find(/** Busca si ya existe una línea para el producto. */ item => item.productId === product.id);
     if (existing) {
         const newQuantity = Math.min(stock, existing.quantity + Number(quantity));
         if (newQuantity === existing.quantity) {
@@ -299,29 +371,27 @@ function addProductToCart(product, quantity) {
     openModal("cartModal");
 }
 
+/** Representa las líneas del carrito y administra sus cambios de cantidad. */
 function renderCart() {
     const items = document.querySelector("#cartItems");
     const summary = document.querySelector("#cartSummary");
-    const success = document.querySelector("#orderSuccess");
-    const total = state.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const total = state.cart.reduce(/** Calcula el importe total del carrito. */ (sum, item) => sum + item.price * item.quantity, 0);
 
     if (!state.cart.length) {
         items.innerHTML = '<div class="empty-state empty-state--wide">Tu carrito está vacío.</div>';
         document.querySelector("#cartTotal").textContent = "0 €";
         summary.hidden = true;
-        success.hidden = true;
         return;
     }
 
-    success.hidden = true;
     summary.hidden = false;
     document.querySelector("#cartTotal").textContent = `${formatPrice(total)} €`;
     document.querySelector("#cartMessage").textContent = "";
 
-    items.innerHTML = state.cart.map((item, index) => {
+    items.innerHTML = state.cart.map(/** Construye el marcado de una línea de compra. */ (item, index) => {
         const fromFestival = !item.productId && item.passId;
         const subtitle = fromFestival
-            ? `${item.eventName || "Pase del cartel"} · solo disponible en Festivales`
+            ? `${item.eventName || "Pase del festival"} · entrada para evento`
             : typeLabel(item.tipo || "producto");
         return `
             <article class="cart-item">
@@ -340,8 +410,8 @@ function renderCart() {
         `;
     }).join("");
 
-    document.querySelectorAll("[data-cart-action]").forEach(button => {
-        button.addEventListener("click", () => {
+    document.querySelectorAll("[data-cart-action]").forEach(/** Conecta las acciones disponibles para las líneas. */ button => {
+        button.addEventListener("click", /** Modifica la cantidad o elimina la línea seleccionada. */ () => {
             const index = Number(button.dataset.index);
             const item = state.cart[index];
             if (!item) return;
@@ -373,130 +443,39 @@ function renderCart() {
     });
 }
 
-function showOrderSuccess(order) {
-    const success = document.querySelector("#orderSuccess");
-    document.querySelector("#cartItems").innerHTML = "";
-    document.querySelector("#cartSummary").hidden = true;
-    success.hidden = false;
-    success.innerHTML = `
-        <div class="order-success__icon" aria-hidden="true">✓</div>
-        <h3>Pedido confirmado</h3>
-        <p>Tu compra se ha registrado correctamente en el gestor de inventario.</p>
-        <dl class="order-success__data">
-            <div><dt>Pedido</dt><dd>${escapeHtml(order.id)}</dd></div>
-            <div><dt>Total</dt><dd>${formatPrice(order.importeTotal)} €</dd></div>
-            <div><dt>Estado</dt><dd>${escapeHtml(window.Subsonic.statusLabel(order.estado))}</dd></div>
-        </dl>
-        <div class="order-success__actions">
-            <a class="btn btn--primary" href="/pedidos.html">Ver mis pedidos</a>
-            <button class="btn btn--ghost" type="button" data-close-modal="cartModal">Seguir comprando</button>
-        </div>
-    `;
-    success.querySelector("[data-close-modal]").addEventListener("click", () => closeModal("cartModal"));
-}
-
-async function checkout() {
-    if (!state.cart.length) {
-        toast("El carrito está vacío");
-        return;
-    }
-
-    if (!getToken()) {
-        state.pendingCheckout = true;
-        closeModal("cartModal");
-        openModal("loginModal");
-        toast("Inicia sesión para finalizar la compra");
-        return;
-    }
-
-    const festivalItems = state.cart.filter(item => !item.productId && item.passId);
-    if (festivalItems.length) {
-        document.querySelector("#cartMessage").textContent =
-            "Los pases añadidos desde Festivales no se venden en esta tienda. Quítalos del carrito para continuar.";
-        return;
-    }
-
-    const lineas = state.cart.map(item => {
-        const line = {
-            productoId: item.productId,
-            cantidad: item.quantity
-        };
-        if (item.eventId) line.eventoId = item.eventId;
-        if (item.paseId) line.paseId = item.paseId;
-        return line;
-    });
-
-    const button = document.querySelector("#checkoutButton");
-    const message = document.querySelector("#cartMessage");
-    const originalText = button.textContent;
-    button.disabled = true;
-    button.textContent = "Procesando...";
-    message.textContent = "";
-
-    try {
-        const order = await api("/api/gateway/orders", {
-            method: "POST",
-            body: JSON.stringify({ lineas })
-        });
-        state.cart = [];
-        writeCart(state.cart);
-        renderCart();
-        showOrderSuccess(order);
-        loadProducts();
-    } catch (error) {
-        if (error.status === 401) {
-            state.pendingCheckout = true;
-            closeModal("cartModal");
-            openModal("loginModal");
-            toast("Tu sesión ha caducado. Vuelve a iniciar sesión.");
-        } else {
-            message.textContent = error.message;
-        }
-    } finally {
-        button.disabled = false;
-        button.textContent = originalText;
-    }
-}
-
+/** Registra los filtros, acciones de compra y utilidades compartidas. */
 function initEvents() {
-    document.querySelector("#storeQuery").addEventListener("input", event => {
+    document.querySelector("#storeQuery").addEventListener("input", /** Actualiza la búsqueda mientras se escribe. */ event => {
         state.query = event.target.value;
         renderProducts();
     });
 
-    document.querySelector("#storeCategories").addEventListener("click", event => {
-        const button = event.target.closest("[data-category]");
-        if (!button) return;
-        state.category = button.dataset.category;
-        document.querySelectorAll("#storeCategories [data-category]").forEach(candidate => {
-            candidate.classList.toggle("active", candidate === button);
-        });
-        renderProducts();
-    });
-
-    document.querySelector("#storeSort").addEventListener("change", event => {
+    document.querySelector("#storeSort").addEventListener("change", /** Actualiza el criterio de ordenación. */ event => {
         state.sort = event.target.value;
         renderProducts();
     });
 
-    document.querySelector("#cartButton").addEventListener("click", () => {
+    document.querySelector("#storeOwnerFilter").addEventListener("change", /** Actualiza el filtro de productos propios. */ event => {
+        state.ownerFilter = event.target.value;
+        renderProducts();
+    });
+
+    document.querySelector("#cartButton").addEventListener("click", /** Representa y abre el carrito. */ () => {
         renderCart();
         openModal("cartModal");
     });
-    document.querySelector("#checkoutButton").addEventListener("click", checkout);
 
     initModalCloseButtons();
     initHeader();
-    initLoginModal(() => {
-        if (state.pendingCheckout) {
-            state.pendingCheckout = false;
-            window.setTimeout(() => {
-                openModal("cartModal");
-                checkout();
-            }, 500);
-        }
-    });
+    window.Subsonic.initCheckout();
+    initLoginModal(/** Reanuda el pago pendiente tras iniciar sesión. */ () => window.Subsonic.resumeCheckout());
 }
+
+window.addEventListener("subsonic:cart-updated", /** Sincroniza el carrito local con las actualizaciones compartidas. */ () => {
+    state.cart = readCart();
+    renderCart();
+    loadProducts();
+});
 
 renderCart();
 initEvents();

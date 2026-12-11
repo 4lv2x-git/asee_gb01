@@ -8,6 +8,11 @@ client: AsyncIOMotorClient | None = None
 
 
 async def init_db(settings: Settings) -> None:
+    """Abre el cliente MongoDB y registra los modelos Beanie del servicio.
+
+    Args:
+        settings: URI y base de datos configuradas para el servicio.
+    """
     global client
     client = AsyncIOMotorClient(settings.mongodb_uri)
     await init_beanie(
@@ -17,5 +22,6 @@ async def init_db(settings: Settings) -> None:
 
 
 async def close_db() -> None:
+    """Cierra el cliente MongoDB cuando la aplicación termina."""
     if client:
         client.close()

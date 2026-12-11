@@ -1,16 +1,74 @@
+"""Carga de datos iniciales de festivales a través de la API HTTP del servicio."""
+
+import base64
+import hashlib
+import hmac
 import json
+import os
+import time
 import urllib.request
 
-BASE_URL = "http://localhost:8000"
+BASE_URL = os.getenv("FESTIVALS_API_URL", "http://localhost:8001").rstrip("/")
+JWT_SECRET = os.getenv("JWT_SECRET", "dev-only-cambia-esto")
 
 
-def request(method, path, payload=None):
+def create_manager_token():
+    """Firma un token temporal de administrador para ejecutar el sembrado."""
+    issued_at = int(time.time())
+    header = {"alg": "HS256", "typ": "JWT"}
+    payload = {
+        "sub": "seed-manager",
+        "rol": "admin",
+        "iat": issued_at,
+        "exp": issued_at + 300,
+    }
+
+    def encode(part):
+        """Codifica una sección JWT en Base64 URL-safe sin padding.
+
+        Args:
+            part: Diccionario de cabecera o claims que se serializa.
+
+        Returns:
+            Sección codificada del token JWT.
+        """
+        data = json.dumps(part, separators=(",", ":")).encode("utf-8")
+        return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+    signing_input = f"{encode(header)}.{encode(payload)}"
+    signature = hmac.new(
+        JWT_SECRET.encode("utf-8"),
+        signing_input.encode("ascii"),
+        hashlib.sha256,
+    ).digest()
+    encoded_signature = base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+    return f"{signing_input}.{encoded_signature}"
+
+
+MANAGER_TOKEN = create_manager_token()
+
+
+def request(method, path, payload=None, authenticated=False):
+    """Envía una petición JSON al servicio de festivales.
+
+    Args:
+        method: Verbo HTTP de la petición.
+        path: Ruta relativa de la API.
+        payload: Datos JSON opcionales para el cuerpo.
+        authenticated: Indica si se adjunta el token del gestor.
+
+    Returns:
+        JSON de respuesta o `None` para respuestas HTTP 204.
+    """
     data = None if payload is None else json.dumps(payload).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if authenticated:
+        headers["Authorization"] = f"Bearer {MANAGER_TOKEN}"
     req = urllib.request.Request(
         BASE_URL + path,
         data=data,
         method=method,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
     )
     with urllib.request.urlopen(req) as response:
         if response.status == 204:
@@ -109,13 +167,30 @@ ARTISTS = [
 ]
 
 
-existing = request("GET", "/eventos?limit=100")
-if existing["paginacion"]["total"] == 0:
-    for index, festival in enumerate(FESTIVALS):
-        created = request("POST", "/eventos", festival)
+def missing_festivals(existing_festivals):
+    """Devuelve los festivales semilla aún no presentes, sin duplicados por mayúsculas."""
+    existing_names = {
+        festival["nombre"].strip().casefold()
+        for festival in existing_festivals
+        if festival.get("nombre")
+    }
+    return [
+        (index, festival)
+        for index, festival in enumerate(FESTIVALS)
+        if festival["nombre"].strip().casefold() not in existing_names
+    ]
+
+
+def main():
+    """Crea los datos semilla que falten sin reiniciar existencias existentes."""
+    existing = request("GET", "/eventos?limit=100")
+    created_event_ids = set()
+    for index, festival in missing_festivals(existing["data"]):
+        created = request("POST", "/eventos", festival, authenticated=True)
         event_id = created["id"]
+        created_event_ids.add(event_id)
         for pase in PASSES:
-            request("POST", f"/eventos/{event_id}/pases", pase)
+            request("POST", f"/eventos/{event_id}/pases", pase, authenticated=True)
         for artist_index, (artist_id, artist_name, image_url) in enumerate(ARTISTS):
             if artist_index % 3 == index or artist_index < 2:
                 request(
@@ -131,47 +206,55 @@ if existing["paginacion"]["total"] == 0:
                         "escenario": "Escenario Principal" if artist_index % 2 == 0 else "Escenario Subsonic",
                         "orden": artist_index,
                     },
+                    authenticated=True,
                 )
-    print("Festivales, pases y escaletas insertados.")
-else:
-    print("Ya existen festivales en la base de datos.")
+        print(f"Festival semilla creado: {festival['nombre']}")
 
-for festival in request("GET", "/eventos?limit=100")["data"]:
-    event_id = festival["id"]
-    aforo = festival["aforo"] or 18000
-    pases = request("GET", f"/eventos/{event_id}/pases")["data"]
+    for festival in request("GET", "/eventos?limit=100")["data"]:
+        event_id = festival["id"]
+        if event_id not in created_event_ids:
+            continue
 
-    for pase in pases:
-        tipo = (pase.get("tipo") or "").lower()
-        stock = aforo if tipo != "vip" else round(aforo * 0.08)
-        request(
-            "PUT",
-            f"/eventos/{event_id}/pases/{pase['id']}",
-            {
-                "nombre": pase["nombre"],
-                "descripcion": pase.get("descripcion"),
-                "tipo": pase.get("tipo"),
-                "precio": pase["precio"],
-                "moneda": "EUR",
-                "stock": stock,
-                "serviciosIncluidos": pase.get("serviciosIncluidos", []),
-                "estado": "disponible",
-            },
-        )
+        aforo = festival["aforo"] or 18000
+        pases = request("GET", f"/eventos/{event_id}/pases")["data"]
 
-    if not any((pase.get("tipo") or "").lower() == "camping" for pase in pases):
-        request(
-            "POST",
-            f"/eventos/{event_id}/pases",
-            {
-                "nombre": "Camping",
-                "descripcion": "Acceso a zona de acampada durante el festival",
-                "tipo": "camping",
-                "precio": 45,
-                "moneda": "EUR",
-                "stock": 1000,
-                "stockReservado": 0,
-                "serviciosIncluidos": ["Parcela", "Duchas", "Zona de sombra"],
-                "estado": "disponible",
-            },
-        )
+        for pase in pases:
+            tipo = (pase.get("tipo") or "").lower()
+            stock = aforo if tipo != "vip" else round(aforo * 0.08)
+            request(
+                "PUT",
+                f"/eventos/{event_id}/pases/{pase['id']}",
+                {
+                    "nombre": pase["nombre"],
+                    "descripcion": pase.get("descripcion"),
+                    "tipo": pase.get("tipo"),
+                    "precio": pase["precio"],
+                    "moneda": "EUR",
+                    "stock": stock,
+                    "serviciosIncluidos": pase.get("serviciosIncluidos", []),
+                    "estado": "disponible",
+                },
+                authenticated=True,
+            )
+
+        if not any((pase.get("tipo") or "").lower() == "camping" for pase in pases):
+            request(
+                "POST",
+                f"/eventos/{event_id}/pases",
+                {
+                    "nombre": "Camping",
+                    "descripcion": "Acceso a zona de acampada durante el festival",
+                    "tipo": "camping",
+                    "precio": 45,
+                    "moneda": "EUR",
+                    "stock": 1000,
+                    "stockReservado": 0,
+                    "serviciosIncluidos": ["Parcela", "Duchas", "Zona de sombra"],
+                    "estado": "disponible",
+                },
+                authenticated=True,
+            )
+
+
+if __name__ == "__main__":
+    main()

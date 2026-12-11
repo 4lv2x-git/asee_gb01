@@ -15,9 +15,8 @@
                 <p class="eyebrow"><span class="eyebrow__dot"></span> Administración</p>
                 <h1>Artistas del cartel</h1>
                 <p>
-                    Consulta las fichas publicadas por el servicio Artists &amp; Blog: biografía,
-                    eventos vinculados, canciones destacadas y enlaces oficiales. La edición de
-                    fichas se realiza en el microservicio.
+                    Publica nuevas fichas para el cartel y consulta artistas existentes, sus eventos,
+                    canciones y enlaces oficiales.
                 </p>
             </div>
             <div class="page-head__actions">
@@ -53,11 +52,36 @@
 
             <section class="panel admin-users" id="artistas" aria-labelledby="artists-title">
                 <header class="panel-head">
-                    <h2 id="artists-title">Fichas de artistas</h2>
-                    <p>
-                        Listado de solo lectura. Pulsa «Ver ficha» para abrir la vista pública
-                        del artista con todas las canciones y los eventos asociados.
-                    </p>
+                    <h2 id="artists-title">Añadir artista</h2>
+                    <p>El gestor puede publicar fichas y retirar artistas del catálogo.</p>
+                </header>
+
+                <form th:action="@{/admin/artistas}" th:object="${artistaForm}" method="post" class="account-form">
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="artist-name">Nombre</label>
+                            <input id="artist-name" type="text" th:field="*{nombre}" maxlength="120" required>
+                            <p class="field__error" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}"></p>
+                        </div>
+                        <div class="field">
+                            <label for="artist-image">Imagen (URL opcional)</label>
+                            <input id="artist-image" type="url" th:field="*{imagen}" maxlength="1000">
+                            <p class="field__error" th:if="${#fields.hasErrors('imagen')}" th:errors="*{imagen}"></p>
+                        </div>
+                        <div class="field form-grid__full">
+                            <label for="artist-bio">Biografía</label>
+                            <textarea id="artist-bio" th:field="*{biografia}" rows="5" required></textarea>
+                            <p class="field__error" th:if="${#fields.hasErrors('biografia')}" th:errors="*{biografia}"></p>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn--primary" type="submit">Publicar artista</button>
+                    </div>
+                </form>
+
+                <header class="panel-head">
+                    <h2>Fichas de artistas</h2>
+                    <p>Pulsa «Ver ficha» para abrir la vista pública con todos los detalles.</p>
                 </header>
 
                 <form class="table-toolbar" th:action="@{/admin/artistas}" method="get" role="search">
@@ -119,6 +143,10 @@
                                 <td>
                                     <div class="row-actions">
                                         <a class="btn btn--table" th:href="@{/artistas/{id}(id=${ficha.id})}">Ver ficha</a>
+                                        <form th:action="@{/admin/artistas/{id}/eliminar(id=${ficha.id})}" method="post"
+                                              onsubmit="return confirm('¿Eliminar esta ficha de artista?');">
+                                            <button class="btn btn--table btn--danger" type="submit">Eliminar</button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>

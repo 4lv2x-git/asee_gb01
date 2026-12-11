@@ -12,6 +12,13 @@ import org.springframework.stereotype.Component;
 @Component("textos")
 public class Textos {
 
+    /**
+     * Ejecuta la operación de textos solicitada.
+     *
+     * @param nombre Nombre visible de la cuenta, producto o recurso.
+     *
+     * @return texto resultante de la operación.
+     */
     public String iniciales(String nombre) {
         if (nombre == null || nombre.isBlank()) {
             return "?";
@@ -27,6 +34,13 @@ public class Textos {
         return resultado.toString();
     }
 
+    /**
+     * Ejecuta la operación de textos solicitada.
+     *
+     * @param rol Rol de acceso que se verifica o asigna al usuario.
+     *
+     * @return texto resultante de la operación.
+     */
     public String rol(String rol) {
         if (rol == null) {
             return "Visitante";
@@ -34,16 +48,28 @@ public class Textos {
         return switch (rol) {
             case "cliente" -> "Cliente";
             case "proveedor" -> "Proveedor";
-            case "admin" -> "Administrador";
+            case "admin", "gestor" -> "Gestor";
             default -> "Visitante";
         };
     }
 
+    /**
+     * Indica si se cumple la condición de estado.
+     *
+     * @param estado Estado actual o estado solicitado del recurso, seg?n la operaci?n.
+     *
+     * @return texto resultante de la operación.
+     */
     public String estado(String estado) {
         return "suspendido".equals(estado) ? "Suspendido" : "Activo";
     }
 
-    /** Formatea una fecha ISO (por ejemplo {@code 2027-06-18T00:00:00}). */
+    /**
+     * Formatea una fecha ISO (por ejemplo {@code 2027-06-18T00:00:00}).
+     *
+     * @param iso fecha ISO que se va a mostrar
+     * @return fecha abreviada o texto de confirmación si no se puede interpretar
+     */
     public String fechaCorta(String iso) {
         if (iso == null || iso.length() < 10) {
             return "Fecha por confirmar";
@@ -56,6 +82,13 @@ public class Textos {
         }
     }
 
+    /**
+     * Indica si se cumple la condición de estado evento.
+     *
+     * @param estado Estado actual o estado solicitado del recurso, seg?n la operaci?n.
+     *
+     * @return texto resultante de la operación.
+     */
     public String estadoEvento(String estado) {
         if (estado == null) {
             return "Sin estado";
@@ -69,6 +102,13 @@ public class Textos {
         };
     }
 
+    /**
+     * Gestiona la operación de estado evento.
+     *
+     * @param estado Estado actual o estado solicitado del recurso, seg?n la operaci?n.
+     *
+     * @return texto resultante de la operación.
+     */
     public String claseEstadoEvento(String estado) {
         if (estado == null) {
             return "visitante";
@@ -81,6 +121,13 @@ public class Textos {
         };
     }
 
+    /**
+     * Gestiona la operación de producto.
+     *
+     * @param tipo Tipo o categor?a del recurso que se consulta o configura.
+     *
+     * @return texto resultante de la operación.
+     */
     public String tipoProducto(String tipo) {
         if (tipo == null) {
             return "Producto";
@@ -93,6 +140,13 @@ public class Textos {
         };
     }
 
+    /**
+     * Gestiona la operación de tipo producto.
+     *
+     * @param tipo Tipo o categor?a del recurso que se consulta o configura.
+     *
+     * @return texto resultante de la operación.
+     */
     public String claseTipoProducto(String tipo) {
         if (tipo == null) {
             return "visitante";
@@ -105,6 +159,13 @@ public class Textos {
         };
     }
 
+    /**
+     * Ejecuta la operación de textos solicitada.
+     *
+     * @param valor Valor que se valida o se asigna al campo correspondiente.
+     *
+     * @return texto resultante de la operación.
+     */
     public String moneda(Double valor) {
         double importe = valor == null ? 0 : Math.max(0, valor);
         return java.text.NumberFormat
@@ -112,6 +173,13 @@ public class Textos {
                 .format(importe);
     }
 
+    /**
+     * Gestiona la operación de stock.
+     *
+     * @param stock Unidades disponibles del producto.
+     *
+     * @return texto resultante de la operación.
+     */
     public String claseStock(Integer stock) {
         int unidades = stock == null ? 0 : Math.max(0, stock);
         if (unidades <= 0) {

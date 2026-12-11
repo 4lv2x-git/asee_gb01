@@ -33,14 +33,12 @@
             <a th:href="@{/tienda.html}">Tienda</a>
             <a th:href="@{/artistas}">Artistas</a>
             <a th:href="@{/blog}">Blog</a>
-            <a th:href="@{/recintos.html}">Recintos</a>
             <a th:href="@{/pedidos.html}">Mis pedidos</a>
-            <a th:href="@{/cuenta}" data-auth-link>Acceso</a>
         </nav>
 
         <div class="header__actions">
             <a class="cart-button" th:href="@{/#cart}"><span>Carrito</span><strong id="cartCount">0</strong></a>
-            <a class="icon-button" th:href="@{/cuenta}" aria-label="Cuenta">
+            <a class="icon-button" id="accountLink" data-account-link th:href="@{/cuenta}" aria-label="Cuenta">
                 <img th:src="@{/images/User.png}" alt="">
             </a>
         </div>
@@ -59,35 +57,33 @@
             <a th:href="@{/tienda.html}">Tienda</a>
             <a th:href="@{/artistas}">Artistas</a>
             <a th:href="@{/blog}">Blog</a>
-            <a th:href="@{/recintos.html}">Recintos</a>
             <a th:href="@{/pedidos.html}">Mis pedidos</a>
-            <a th:href="@{/cuenta}" data-auth-link>Acceso</a>
-            <a th:href="@{/perfil}"
-               th:attr="aria-current=${activa == 'perfil' ? 'page' : null}"
-               th:classappend="${activa == 'perfil' ? 'is-active' : ''}">Mi perfil</a>
-            <a th:if="${usuarioActual != null and usuarioActual.rol == 'admin'}"
+            <a th:if="${usuarioActual != null and (usuarioActual.esAdmin() or usuarioActual.esGestor())}"
+               data-role-nav-link
                th:href="@{/admin}"
                th:attr="aria-current=${activa == 'admin' ? 'page' : null}"
-               th:classappend="${activa == 'admin' ? 'is-active' : ''}">Panel admin</a>
+               th:classappend="${activa == 'admin' ? 'is-active' : ''}">Panel de gestión</a>
+            <a th:if="${usuarioActual != null and usuarioActual.esProveedor()}"
+               data-role-nav-link
+               th:href="@{/proveedor/productos}"
+               th:attr="aria-current=${activa == 'productos' ? 'page' : null}"
+               th:classappend="${activa == 'productos' ? 'is-active' : ''}">Mis productos</a>
         </nav>
 
         <div class="account-header__actions">
             <a class="cart-button" th:href="@{/#cart}"><span>Carrito</span><strong id="cartCount">0</strong></a>
-            <a class="icon-button" th:href="@{/cuenta}" aria-label="Cuenta">
-                <img th:src="@{/images/User.png}" alt="">
-            </a>
             <a class="user-chip" th:href="@{/perfil}"
                th:title="${usuarioActual != null ? 'Ir al perfil de ' + usuarioActual.nombre : 'Mi perfil'}"
                th:attr="aria-label=${usuarioActual != null ? 'Ir al perfil de ' + usuarioActual.nombre : 'Mi perfil'}">
                 <span class="user-chip__avatar" aria-hidden="true"
                       th:text="${usuarioActual != null ? iniciales : '?'}">?</span>
-                <span class="user-chip__name"
-                      th:text="${usuarioActual != null ? usuarioActual.nombre : 'Mi cuenta'}">Mi cuenta</span>
+                <span class="user-chip__copy">
+                    <span class="user-chip__name"
+                          th:text="${usuarioActual != null ? usuarioActual.nombre : 'Mi cuenta'}">Mi cuenta</span>
+                    <span class="user-chip__role"
+                          th:text="${usuarioActual != null ? @textos.rol(usuarioActual.rol) : ''}">Cliente</span>
+                </span>
             </a>
-            <span class="account-header__divider" aria-hidden="true"></span>
-            <form th:action="@{/logout}" method="post">
-                <button class="btn btn--ghost btn--small" type="submit">Salir</button>
-            </form>
         </div>
     </div>
 </header>
@@ -124,10 +120,16 @@
             Artistas
             <span class="badge" th:if="${artistasTotal != null}" th:text="${artistasTotal}">0</span>
         </a>
+        <a class="sidebar-link"
+           th:classappend="${activo == 'blog' ? 'is-active' : ''}"
+           th:href="@{/admin/blog}"
+           th:attr="aria-current=${activo == 'blog' ? 'page' : null}">
+            Blog
+        </a>
     </nav>
     <p class="sidebar-note">
         Gestiona las cuentas, consulta los festivales y supervisa el catálogo, el stock y
-        las fichas del cartel.
+        las fichas del cartel y las publicaciones del blog.
     </p>
 </aside>
 
