@@ -1,3 +1,5 @@
+"""Punto de entrada para inicializar MongoDB y crear el administrador inicial."""
+
 import asyncio
 
 from app.core.config import get_settings
@@ -7,6 +9,7 @@ from app.db.seed import seed_admin
 
 
 async def main() -> None:
+    """Prepara la base de datos, índices y cuenta inicial, y cierra la conexión."""
     settings = get_settings()
     await init_db(settings)
     await ensure_indexes()

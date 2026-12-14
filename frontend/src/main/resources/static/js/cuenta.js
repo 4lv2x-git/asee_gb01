@@ -9,13 +9,33 @@
     "use strict";
 
     const botones = document.querySelectorAll("[data-password-toggle]");
+    const companyInput = document.querySelector("#register-company");
 
-    botones.forEach(function (boton) {
+    /**
+     * Marca la empresa como obligatoria solo cuando se registra un proveedor.
+     */
+    function updateProviderCompanyRequirement() {
+        if (!companyInput) return;
+        const selectedRole = document.querySelector('input[name="rol"]:checked');
+        companyInput.required = selectedRole?.value === "proveedor";
+    }
+
+    document.querySelectorAll('input[name="rol"]').forEach(/** Conecta los cambios de rol con la validación del campo empresa. */ function (radio) {
+        radio.addEventListener("change", updateProviderCompanyRequirement);
+    });
+    updateProviderCompanyRequirement();
+
+    botones.forEach(/** Configura el control de visibilidad de cada contraseña. */ function (boton) {
         const input = document.getElementById(boton.getAttribute("aria-controls"));
         if (!input) {
             return;
         }
 
+        /**
+         * Cambia la visibilidad de la contrasena y actualiza el estado accesible.
+         *
+         * @param {boolean} visible Indica si el texto debe mostrarse.
+         */
         function aplicar(visible) {
             input.type = visible ? "text" : "password";
             boton.setAttribute("aria-pressed", visible ? "true" : "false");
@@ -23,7 +43,7 @@
             boton.textContent = visible ? "Ocultar" : "Mostrar";
         }
 
-        boton.addEventListener("click", function () {
+        boton.addEventListener("click", /** Invierte la visibilidad actual de la contraseña. */ function () {
             aplicar(input.type === "password");
         });
 

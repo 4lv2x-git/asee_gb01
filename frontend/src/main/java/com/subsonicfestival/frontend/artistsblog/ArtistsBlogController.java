@@ -17,6 +17,9 @@ import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.ArtistDeta
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.ArtistSummary;
 import com.subsonicfestival.frontend.artistsblog.ArtistsBlogApiClient.Song;
 
+/**
+ * Controlador web de ArtistsBlog.
+ */
 @Controller
 public class ArtistsBlogController {
 
@@ -25,10 +28,23 @@ public class ArtistsBlogController {
 
     private final ArtistsBlogApiClient apiClient;
 
+    /**
+     * Crea una instancia de {@code ArtistsBlogController} con los valores especificados.
+     *
+     * @param apiClient Cliente HTTP del microservicio de artistas y blog.
+     */
     public ArtistsBlogController(ArtistsBlogApiClient apiClient) {
         this.apiClient = apiClient;
     }
 
+    /**
+     * Lista la operación de artistas.
+     *
+     * @param query texto utilizado para buscar coincidencias.
+     * @param model modelo de vista que recibirá los datos.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     */
     @GetMapping({"/artistas", "/artistas.html"})
     public String listArtists(
             @RequestParam(name = "q", defaultValue = "") String query,
@@ -46,6 +62,16 @@ public class ArtistsBlogController {
         return "artists-blog/artists";
     }
 
+    /**
+     * artista la operación de detalle.
+     *
+     * @param artistId Identificador del artista que se consulta o actualiza.
+     * @param model modelo de vista que recibirá los datos.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     *
+     * @throws ResponseStatusException si la solicitud debe responderse con un estado HTTP de error.
+     */
     @GetMapping("/artistas/{artistId}")
     public String artistDetail(@PathVariable String artistId, Model model) {
         ArtistDetail artist = apiClient.getArtist(artistId);
@@ -58,6 +84,17 @@ public class ArtistsBlogController {
         return "artists-blog/artist-detail";
     }
 
+    /**
+     * Lista la operación de articles.
+     *
+     * @param skip N?mero de art?culos que se omiten antes de construir la p?gina.
+     * @param limit N?mero m?ximo de art?culos que se devuelven en la p?gina.
+     * @param model modelo de vista que recibirá los datos.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     *
+     * @throws ResponseStatusException si la solicitud debe responderse con un estado HTTP de error.
+     */
     @GetMapping({"/blog", "/blog.html"})
     public String listArticles(
             @RequestParam(defaultValue = "0") int skip,
@@ -80,6 +117,16 @@ public class ArtistsBlogController {
         return "artists-blog/blog";
     }
 
+    /**
+     * artículo la operación de detalle.
+     *
+     * @param articleId Identificador del art?culo que se consulta o elimina.
+     * @param model modelo de vista que recibirá los datos.
+     *
+     * @return nombre de la vista web que se debe renderizar.
+     *
+     * @throws ResponseStatusException si la solicitud debe responderse con un estado HTTP de error.
+     */
     @GetMapping("/blog/{articleId}")
     public String articleDetail(@PathVariable String articleId, Model model) {
         ArticleDetail article = apiClient.getArticle(articleId);

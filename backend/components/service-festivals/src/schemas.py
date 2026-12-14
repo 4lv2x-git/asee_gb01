@@ -1,8 +1,11 @@
+"""Esquemas de validación y respuesta para festivales, escaletas y pases."""
+
 from datetime import datetime
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
 class UbicacionSchema(BaseModel):
+    """Datos opcionales de ubicación y coordenadas geográficas de un festival."""
     nombre: Optional[str] = None
     direccion: Optional[str] = None
     ciudad: Optional[str] = None
@@ -11,6 +14,7 @@ class UbicacionSchema(BaseModel):
     longitud: Optional[float] = None
 
 class EventoCreacion(BaseModel):
+    """Campos necesarios y opcionales para registrar un festival."""
     nombre: str
     descripcion: Optional[str] = None
     fechaInicio: datetime
@@ -21,6 +25,7 @@ class EventoCreacion(BaseModel):
     estado: Optional[str] = "borrador"
 
 class EventoEdicion(BaseModel):
+    """Campos opcionales que pueden modificarse en un festival existente."""
     nombre: Optional[str] = None
     descripcion: Optional[str] = None
     fechaInicio: Optional[datetime] = None
@@ -31,6 +36,7 @@ class EventoEdicion(BaseModel):
     estado: Optional[str] = None
 
 class EventoResumen(BaseModel):
+    """Representación pública del festival usada en consultas y listados."""
     id: str
     nombre: str
     descripcion: Optional[str] = None
@@ -42,9 +48,12 @@ class EventoResumen(BaseModel):
     aforo: Optional[int] = None
 
     class Config:
+        """Activa la creación del modelo desde atributos de entidades ORM."""
+
         from_attributes = True
 
 class SlotSchema(BaseModel):
+    """Actuación completa de la escaleta devuelta por la API."""
     id: str
     eventoId: str
     artistaId: str
@@ -57,9 +66,12 @@ class SlotSchema(BaseModel):
     orden: Optional[int] = 0
 
     class Config:
+        """Activa la creación del modelo desde atributos de entidades ORM."""
+
         from_attributes = True
 
 class SlotCreacion(BaseModel):
+    """Datos de una actuación que se añade a la escaleta de un festival."""
     artistaId: str
     nombreArtista: Optional[str] = None
     imagenUrl: Optional[str] = None
@@ -70,6 +82,7 @@ class SlotCreacion(BaseModel):
     orden: Optional[int] = 0
 
 class SlotEdicion(BaseModel):
+    """Campos opcionales para modificar una actuación existente."""
     artistaId: Optional[str] = None
     nombreArtista: Optional[str] = None
     imagenUrl: Optional[str] = None
@@ -80,6 +93,7 @@ class SlotEdicion(BaseModel):
     orden: Optional[int] = None
 
 class PaseSchema(BaseModel):
+    """Datos públicos de un pase, incluidas existencias y periodo de venta."""
     id: str
     eventoId: str
     nombre: str
@@ -95,9 +109,12 @@ class PaseSchema(BaseModel):
     fechaFinVenta: Optional[datetime] = None
 
     class Config:
+        """Activa la creación del modelo desde atributos de entidades ORM."""
+
         from_attributes = True
 
 class PaseCreacion(BaseModel):
+    """Campos validados para crear un pase asociado a un festival."""
     nombre: str
     descripcion: Optional[str] = None
     tipo: Optional[str] = "general"
@@ -110,6 +127,7 @@ class PaseCreacion(BaseModel):
     fechaFinVenta: Optional[datetime] = None
 
 class PaseEdicion(BaseModel):
+    """Campos opcionales para actualizar un pase existente."""
     nombre: Optional[str] = None
     descripcion: Optional[str] = None
     tipo: Optional[str] = None
@@ -122,14 +140,17 @@ class PaseEdicion(BaseModel):
     fechaFinVenta: Optional[datetime] = None
 
 class PaginatedEventos(BaseModel):
+    """Respuesta paginada que agrupa festivales y metadatos de paginación."""
     data: List[EventoResumen]
     paginacion: dict
 
 class AjusteStock(BaseModel):
+    """Operación y cantidad solicitada para actualizar el stock de un pase."""
     operacion: str
     cantidad: int = Field(..., ge=0)
 
 class PaseStock(BaseModel):
+    """Resultado de un ajuste de stock, con valores anterior y nuevo."""
     eventoId: str
     paseId: str
     stockAnterior: int
@@ -138,6 +159,7 @@ class PaseStock(BaseModel):
     cantidad: int
 
 class DisponibilidadPase(BaseModel):
+    """Resultado de la comprobación de existencia y disponibilidad de un pase."""
     eventoId: str
     paseId: str
     existeEvento: bool
@@ -147,5 +169,6 @@ class DisponibilidadPase(BaseModel):
     cantidadSolicitada: int
 
 class ArtistaIdsResponse(BaseModel):
+    """Identificadores de artistas vinculados a un festival."""
     eventoId: str
     artistaIds: List[str]

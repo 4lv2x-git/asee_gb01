@@ -16,7 +16,10 @@ OPENAPI_FILES = (
 
 
 class OpenApiContractTests(unittest.TestCase):
+    """Comprueba que las rutas implementadas se mantienen alineadas con OpenAPI."""
+
     def test_implemented_routes_match_openapi_contracts(self):
+        """Compara rutas HTTP publicadas con las operaciones de los contratos YAML."""
         documented_operations = set()
         for openapi_file in OPENAPI_FILES:
             specification = yaml.safe_load(

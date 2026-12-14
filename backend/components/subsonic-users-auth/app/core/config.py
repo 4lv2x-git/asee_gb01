@@ -5,6 +5,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Configuración del servicio cargada desde variables de entorno y `.env`."""
+
     app_name: str = "subsonic-users-auth"
     app_env: str = "local"
     api_prefix: str = "/v1"
@@ -21,7 +23,7 @@ class Settings(BaseSettings):
     spaces_timeout_seconds: float = 5.0
 
     admin_email: str = "admin@subsonicfestival.com"
-    admin_password: str = "cambia-esto-en-produccion"
+    admin_password: str = "admin"
 
     smtp_host: str | None = None
     smtp_port: int | None = None
@@ -40,6 +42,7 @@ class Settings(BaseSettings):
     @field_validator("smtp_port", mode="before")
     @classmethod
     def blank_port_to_none(cls, value):
+        """Interpreta una variable SMTP_PORT vacía como valor no configurado."""
         if isinstance(value, str) and not value.strip():
             return None
         return value
@@ -47,11 +50,17 @@ class Settings(BaseSettings):
     @field_validator("jwt_secret", "internal_api_key")
     @classmethod
     def validate_secret(cls, value: str, info):
+        """Impide que claves internas o JWT contengan solo espacios o estén vacías."""
         if not value or not value.strip():
             raise ValueError(f"{info.field_name} no puede estar vacio")
         return value
 
     def validate_production(self) -> None:
+        """Rechaza secretos de ejemplo cuando el servicio está en producción.
+
+        Raises:
+            ValueError: Si producción utiliza una clave predeterminada débil.
+        """
         if self.app_env == "production":
             weak_values = {"cambia-esto", "cambia-esto-tambien"}
             if self.jwt_secret in weak_values or self.internal_api_key in weak_values:
@@ -60,6 +69,7 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    """Devuelve la configuración validada, reutilizando la instancia en memoria."""
     settings = Settings()
     settings.validate_production()
     return settings

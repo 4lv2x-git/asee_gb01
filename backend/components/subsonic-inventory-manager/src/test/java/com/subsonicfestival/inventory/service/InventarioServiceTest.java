@@ -24,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/**
+ * Pruebas unitarias de las operaciones de gestión del inventario.
+ */
 @ExtendWith(MockitoExtension.class)
 class InventarioServiceTest {
 
@@ -38,6 +41,9 @@ class InventarioServiceTest {
 
     private Producto productoPrueba;
 
+    /**
+     * Prepara un producto de prueba para los casos de gestión del inventario.
+     */
     @BeforeEach
     void setUp() {
         productoPrueba = Producto.builder()
@@ -50,6 +56,9 @@ class InventarioServiceTest {
                 .build();
     }
 
+    /**
+     * Comprueba el comportamiento esperado para crear producto valido.
+     */
     @Test
     void testCrearProductoValido() {
         when(productoRepository.save(any(Producto.class))).thenAnswer(i -> i.getArgument(0));
@@ -73,6 +82,57 @@ class InventarioServiceTest {
         verify(productoRepository).save(any(Producto.class));
     }
 
+    /**
+     * Comprueba el comportamiento esperado para crear producto guarda el propietario.
+     */
+    @Test
+    void testCrearProductoGuardaElPropietario() {
+        when(productoRepository.save(any(Producto.class))).thenAnswer(i -> i.getArgument(0));
+        ProductoCreacionDTO dto = ProductoCreacionDTO.builder()
+                .nombre("Camiseta de proveedor")
+                .precio(25.0)
+                .tipo("merchandising")
+                .stockDisponible(12)
+                .build();
+
+        inventarioService.crearProducto(dto, "proveedor-123", "Festival Foods");
+
+        verify(productoRepository).save(argThat(producto ->
+                "proveedor-123".equals(producto.getPropietarioId())
+                        && "Festival Foods".equals(producto.getEmpresaProveedor())));
+    }
+
+    /**
+     * Comprueba el comportamiento esperado para listar solo productos del proveedor.
+     */
+    @Test
+    void testListarSoloProductosDelProveedor() {
+        productoPrueba.setPropietarioId("proveedor-123");
+        when(productoRepository.findByPropietarioId("proveedor-123"))
+                .thenReturn(List.of(productoPrueba));
+
+        List<ProductoDTO> resultado = inventarioService.listarProductosPropios("proveedor-123");
+
+        assertEquals(1, resultado.size());
+        assertEquals("prod-001", resultado.get(0).getId());
+        verify(productoRepository).findByPropietarioId("proveedor-123");
+    }
+
+    /**
+     * Comprueba el comportamiento esperado para propiedad de producto no coincide con otro proveedor.
+     */
+    @Test
+    void testPropiedadDeProductoNoCoincideConOtroProveedor() {
+        productoPrueba.setPropietarioId("proveedor-otro");
+        when(productoRepository.findById("prod-001")).thenReturn(Optional.of(productoPrueba));
+
+        assertFalse(inventarioService.perteneceA("prod-001", "proveedor-123"));
+        assertTrue(inventarioService.perteneceA("prod-001", "proveedor-otro"));
+    }
+
+    /**
+     * Comprueba el comportamiento esperado para crear producto tipo invalido.
+     */
     @Test
     void testCrearProductoTipoInvalido() {
         ProductoCreacionDTO dto = ProductoCreacionDTO.builder()
@@ -85,6 +145,9 @@ class InventarioServiceTest {
         assertThrows(BadRequestException.class, () -> inventarioService.crearProducto(dto));
     }
 
+    /**
+     * Comprueba el comportamiento esperado para listar productos sin filtros.
+     */
     @Test
     void testListarProductosSinFiltros() {
         when(productoRepository.findAll()).thenReturn(List.of(productoPrueba));
@@ -97,6 +160,9 @@ class InventarioServiceTest {
         verify(productoRepository).findAll();
     }
 
+    /**
+     * Comprueba el comportamiento esperado para obtener producto por identificador existente.
+     */
     @Test
     void testObtenerProductoPorIdExistente() {
         when(productoRepository.findById("prod-001")).thenReturn(Optional.of(productoPrueba));
@@ -108,6 +174,9 @@ class InventarioServiceTest {
         assertEquals(100, resultado.getStockDisponible());
     }
 
+    /**
+     * Comprueba el comportamiento esperado para obtener producto por identificador no existente.
+     */
     @Test
     void testObtenerProductoPorIdNoExistente() {
         when(productoRepository.findById("no-existe")).thenReturn(Optional.empty());
@@ -116,6 +185,9 @@ class InventarioServiceTest {
                 inventarioService.obtenerProductoPorId("no-existe"));
     }
 
+    /**
+     * Comprueba el comportamiento esperado para actualizar producto valido.
+     */
     @Test
     void testActualizarProductoValido() {
         when(productoRepository.findById("prod-001")).thenReturn(Optional.of(productoPrueba));
@@ -135,6 +207,9 @@ class InventarioServiceTest {
         verify(productoRepository).save(productoPrueba);
     }
 
+    /**
+     * Comprueba el comportamiento esperado para actualizar stock valido.
+     */
     @Test
     void testActualizarStockValido() {
         when(productoRepository.findById("prod-001")).thenReturn(Optional.of(productoPrueba));
@@ -147,12 +222,18 @@ class InventarioServiceTest {
         verify(productoRepository).save(productoPrueba);
     }
 
+    /**
+     * Comprueba el comportamiento esperado para actualizar stock negativo.
+     */
     @Test
     void testActualizarStockNegativo() {
         assertThrows(BadRequestException.class, () ->
                 inventarioService.actualizarStock("prod-001", -5));
     }
 
+    /**
+     * Comprueba el comportamiento esperado para eliminar producto exitoso.
+     */
     @Test
     void testEliminarProductoExitoso() {
         when(productoRepository.findById("prod-001")).thenReturn(Optional.of(productoPrueba));
@@ -163,6 +244,9 @@ class InventarioServiceTest {
         verify(productoRepository).delete(productoPrueba);
     }
 
+    /**
+     * Comprueba el comportamiento esperado para eliminar producto asociado a pedidos.
+     */
     @Test
     void testEliminarProductoAsociadoAPedidos() {
         when(productoRepository.findById("prod-001")).thenReturn(Optional.of(productoPrueba));

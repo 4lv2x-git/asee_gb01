@@ -12,14 +12,28 @@
             <a th:href="@{/tienda.html}">Tienda</a>
             <a th:href="@{/artistas}">Artistas</a>
             <a th:href="@{/blog}">Blog</a>
-            <a th:href="@{/recintos.html}">Recintos</a>
             <a th:href="@{/pedidos.html}">Mis pedidos</a>
-            <a th:href="@{/cuenta}" data-auth-link>Acceso</a>
+            <a th:if="${usuarioActual != null and (usuarioActual.esAdmin() or usuarioActual.esGestor())}"
+               data-role-nav-link
+               th:href="@{/admin}">Panel de gestión</a>
+            <a th:if="${usuarioActual != null and usuarioActual.esProveedor()}"
+               data-role-nav-link
+               th:href="@{/proveedor/productos}">Mis productos</a>
         </nav>
         <div class="header__actions">
             <a class="cart-button" th:href="@{/#cart}"><span>Carrito</span><strong id="cartCount">0</strong></a>
-            <a class="icon-button" th:href="@{/cuenta}" aria-label="Cuenta">
+            <a class="icon-button" th:if="${usuarioActual == null}"
+               th:href="@{/cuenta}" aria-label="Iniciar sesión o crear cuenta">
                 <img th:src="@{/images/User.png}" alt="">
+            </a>
+            <a class="user-chip" th:if="${usuarioActual != null}" th:href="@{/perfil}"
+               th:title="${'Ir al perfil de ' + usuarioActual.nombre}"
+               th:attr="aria-label=${'Ir al perfil de ' + usuarioActual.nombre}">
+                <span class="user-chip__avatar" aria-hidden="true" th:text="${iniciales}">?</span>
+                <span class="user-chip__copy">
+                    <span class="user-chip__name" th:text="${usuarioActual.nombre}">Mi cuenta</span>
+                    <span class="user-chip__role" th:text="${@textos.rol(usuarioActual.rol)}">Cliente</span>
+                </span>
             </a>
         </div>
     </div>

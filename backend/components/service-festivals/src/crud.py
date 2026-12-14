@@ -1,8 +1,19 @@
+"""Operaciones de persistencia SQLAlchemy para festivales y sus recursos."""
+
 from sqlalchemy.orm import Session
 from . import models, schemas
 
 # --- EVENTOS ---
 def get_evento(db: Session, evento_id: int):
+    """Busca un festival por su clave primaria.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        evento_id: Identificador numérico del festival.
+
+    Returns:
+        Festival encontrado o `None`.
+    """
     return db.query(models.EventoModel).filter(models.EventoModel.id == evento_id).first()
 
 def get_eventos(
@@ -15,6 +26,21 @@ def get_eventos(
     fecha_desde=None,
     fecha_hasta=None,
 ):
+    """Filtra festivales y devuelve la página solicitada junto al total.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        skip: Cantidad de filas que se omiten.
+        limit: Número máximo de festivales devueltos.
+        nombre: Filtro parcial opcional por nombre.
+        ubicacion: Filtro parcial por nombre de recinto, ciudad o país.
+        estado: Estado que deben tener los festivales.
+        fecha_desde: Fecha mínima de inicio incluida en la búsqueda.
+        fecha_hasta: Fecha máxima de inicio incluida en la búsqueda.
+
+    Returns:
+        Tupla con los festivales de la página y el total de coincidencias.
+    """
     query = db.query(models.EventoModel)
     if nombre:
         query = query.filter(models.EventoModel.nombre.ilike(f"%{nombre}%"))
@@ -35,6 +61,15 @@ def get_eventos(
     return items, total
 
 def create_evento(db: Session, evento: schemas.EventoCreacion):
+    """Persiste un festival junto con los datos de ubicación recibidos.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        evento: Datos validados para crear el festival.
+
+    Returns:
+        Entidad persistida y recargada desde la base de datos.
+    """
     ubicacion = evento.ubicacion or schemas.UbicacionSchema()
     db_evento = models.EventoModel(
         nombre=evento.nombre,
@@ -57,6 +92,16 @@ def create_evento(db: Session, evento: schemas.EventoCreacion):
     return db_evento
 
 def update_evento(db: Session, evento_id: int, evento_data: schemas.EventoEdicion):
+    """Actualiza únicamente los campos presentes en la solicitud.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        evento_id: Identificador del festival que se modifica.
+        evento_data: Campos opcionales que se deben actualizar.
+
+    Returns:
+        Festival actualizado o `None` si no existe.
+    """
     db_evento = get_evento(db, evento_id)
     if not db_evento:
         return None
@@ -82,6 +127,15 @@ def update_evento(db: Session, evento_id: int, evento_data: schemas.EventoEdicio
     return db_evento
 
 def delete_evento(db: Session, evento_id: int):
+    """Elimina un festival existente y sus relaciones en cascada.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        evento_id: Identificador del festival que se elimina.
+
+    Returns:
+        Festival eliminado o `None` si no existía.
+    """
     db_evento = get_evento(db, evento_id)
     if db_evento:
         db.delete(db_evento)
@@ -90,9 +144,28 @@ def delete_evento(db: Session, evento_id: int):
 
 # --- ESCALETA (SLOTS) ---
 def get_slots(db: Session, evento_id: int):
+    """Lista las actuaciones asociadas a un festival.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        evento_id: Identificador del festival.
+
+    Returns:
+        Actuaciones asociadas, o una lista vacía si no hay ninguna.
+    """
     return db.query(models.SlotModel).filter(models.SlotModel.evento_id == evento_id).all()
 
 def create_slot(db: Session, evento_id: int, slot: schemas.SlotCreacion):
+    """Crea y persiste una actuación dentro de la escaleta.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        evento_id: Festival al que se vincula la actuación.
+        slot: Datos validados de la actuación.
+
+    Returns:
+        Actuación persistida y recargada.
+    """
     db_slot = models.SlotModel(
         evento_id=evento_id,
         artista_id=slot.artistaId,
@@ -110,6 +183,16 @@ def create_slot(db: Session, evento_id: int, slot: schemas.SlotCreacion):
     return db_slot
 
 def update_slot(db: Session, slot_id: int, slot_data: schemas.SlotEdicion):
+    """Actualiza los campos proporcionados de una actuación.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        slot_id: Identificador de la actuación.
+        slot_data: Campos opcionales que se deben modificar.
+
+    Returns:
+        Actuación actualizada o `None` si no existe.
+    """
     db_slot = db.query(models.SlotModel).filter(models.SlotModel.id == slot_id).first()
     if not db_slot:
         return None
@@ -122,6 +205,15 @@ def update_slot(db: Session, slot_id: int, slot_data: schemas.SlotEdicion):
     return db_slot
 
 def delete_slot(db: Session, slot_id: int):
+    """Elimina una actuación de la escaleta.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        slot_id: Identificador de la actuación que se elimina.
+
+    Returns:
+        Actuación eliminada o `None` si no existía.
+    """
     db_slot = db.query(models.SlotModel).filter(models.SlotModel.id == slot_id).first()
     if db_slot:
         db.delete(db_slot)
@@ -130,12 +222,40 @@ def delete_slot(db: Session, slot_id: int):
 
 # --- PASES ---
 def get_pases(db: Session, evento_id: int):
+    """Lista los pases que pertenecen a un festival.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        evento_id: Identificador del festival propietario.
+
+    Returns:
+        Pases asociados al festival.
+    """
     return db.query(models.PaseModel).filter(models.PaseModel.evento_id == evento_id).all()
 
 def get_pase(db: Session, pase_id: int):
+    """Busca un pase por su clave primaria.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        pase_id: Identificador numérico del pase.
+
+    Returns:
+        Pase encontrado o `None`.
+    """
     return db.query(models.PaseModel).filter(models.PaseModel.id == pase_id).first()
 
 def create_pase(db: Session, evento_id: int, pase: schemas.PaseCreacion):
+    """Crea un pase asociado al festival indicado.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        evento_id: Identificador del festival al que pertenece el pase.
+        pase: Datos validados del nuevo pase.
+
+    Returns:
+        Pase persistido y recargado desde la base de datos.
+    """
     db_pase = models.PaseModel(
         evento_id=evento_id,
         nombre=pase.nombre,
@@ -155,6 +275,16 @@ def create_pase(db: Session, evento_id: int, pase: schemas.PaseCreacion):
     return db_pase
 
 def update_pase(db: Session, pase_id: int, pase_data: schemas.PaseEdicion):
+    """Actualiza los campos presentes de un pase existente.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        pase_id: Identificador del pase que se modifica.
+        pase_data: Campos opcionales que se deben actualizar.
+
+    Returns:
+        Pase actualizado o `None` si no existe.
+    """
     db_pase = get_pase(db, pase_id)
     if not db_pase:
         return None
@@ -167,6 +297,15 @@ def update_pase(db: Session, pase_id: int, pase_data: schemas.PaseEdicion):
     return db_pase
 
 def delete_pase(db: Session, pase_id: int):
+    """Elimina un pase de la base de datos.
+
+    Args:
+        db: Sesión SQLAlchemy activa.
+        pase_id: Identificador del pase que se elimina.
+
+    Returns:
+        Pase eliminado o `None` si no existía.
+    """
     db_pase = get_pase(db, pase_id)
     if db_pase:
         db.delete(db_pase)

@@ -15,10 +15,20 @@ import org.springframework.web.client.RestTemplate;
 @SpringBootApplication
 public class FrontendApplication {
 
+    /**
+     * Inicia la aplicación con los argumentos recibidos.
+     *
+     * @param args argumentos recibidos al iniciar la aplicación.
+     */
     public static void main(String[] args) {
         SpringApplication.run(FrontendApplication.class, args);
     }
 
+    /**
+     * Crea el cliente HTTP utilizado para las llamadas al servicio.
+     *
+     * @return resultado de la operación de frontend.
+     */
     @Bean
     public RestTemplate restTemplate() {
         return new RestTemplate();

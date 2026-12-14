@@ -1,16 +1,14 @@
-from datetime import datetime, timezone
+from datetime import datetime
 
 from beanie import Document
 from pydantic import Field
 
+from app.core.clock import utc_now
 from app.models.enums import TipoCodigo
 
 
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 class VerificationCode(Document):
+    """Código de un solo uso para verificar correos o restablecer contraseñas."""
     user_id: str
     tipo: TipoCodigo
     code_hash: str
@@ -19,4 +17,6 @@ class VerificationCode(Document):
     created_at: datetime = Field(default_factory=utc_now)
 
     class Settings:
+        """Configuración de la colección MongoDB de códigos temporales."""
+
         name = "verification_codes"

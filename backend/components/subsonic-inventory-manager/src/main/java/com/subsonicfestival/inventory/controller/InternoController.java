@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Controlador web de Interno.
+ */
 @RestController
 @RequestMapping("/interno")
 @Tag(name = "Uso Interno", description = "Operaciones utilizadas para la comunicación entre gestores")
@@ -19,11 +22,23 @@ public class InternoController {
 
     private final InternoService internoService;
 
+    /**
+     * Crea una instancia de {@code InternoController} con los valores especificados.
+     *
+     * @param internoService Servicio que realiza las comprobaciones internas de autorizaci?n.
+     */
     public InternoController(InternoService internoService) {
         this.internoService = internoService;
     }
 
     //GET /interno/usuarios {user_id}/verificar-cliente
+    /**
+     * Verifica la operación de cliente.
+     *
+     * @param userId Identificador del usuario autenticado al que se asocia la operaci?n.
+     *
+     * @return Respuesta HTTP con el resultado de la verificaci?n de rol del usuario.
+     */
     @GetMapping("/usuarios/{user_id}/verificar-cliente")
     @Operation(summary = "Comprobar que un usuario tiene rol cliente",
             description = "Endpoint interno consumido antes de crear un pedido.")
@@ -35,6 +50,14 @@ public class InternoController {
     }
 
     //GET /interno/eventos {evento_id}/pases/{pase_id}
+    /**
+     * Comprueba la relación entre el evento y el pase solicitados.
+     *
+     * @param eventoId identificador del evento.
+     * @param paseId identificador del pase.
+     *
+     * @return Respuesta HTTP con el resultado de la verificaci?n del evento y el pase.
+     */
     @GetMapping("/eventos/{evento_id}/pases/{pase_id}")
     @Operation(summary = "Comprobar la existencia de un evento y un pase",
             description = "Endpoint interno utilizado antes de registrar la compra de un pase.")

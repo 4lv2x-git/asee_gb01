@@ -11,9 +11,17 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
 
+/**
+ * Configuración de OpenAPI API.
+ */
 @Configuration
 public class OpenApiConfig {
 
+    /**
+     * Configura la especificación OpenAPI de la aplicación.
+     *
+     * @return resultado de la operación de OpenAPI API.
+     */
     @Bean
     public OpenAPI customOpenAPI() {
         return new OpenAPI()

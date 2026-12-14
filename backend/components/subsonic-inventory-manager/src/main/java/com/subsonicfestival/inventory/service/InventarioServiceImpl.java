@@ -14,23 +14,71 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Implementación del servicio de inventario.
+ */
 @Service
 public class InventarioServiceImpl implements InventarioService {
 
     private final ProductoRepository productoRepository;
     private final LineaPedidoRepository lineaPedidoRepository;
 
+    /**
+     * Crea una instancia de {@code InventarioServiceImpl} con los valores especificados.
+     *
+     * @param productoRepository Repositorio JPA utilizado para consultar y persistir productos.
+     * @param lineaPedidoRepository Repositorio que consulta y persiste l?neas de pedido.
+     */
     public InventarioServiceImpl(ProductoRepository productoRepository, LineaPedidoRepository lineaPedidoRepository) {
         this.productoRepository = productoRepository;
         this.lineaPedidoRepository = lineaPedidoRepository;
     }
 
+    /**
+     * Crea un producto con los datos proporcionados.
+     *
+     * @param dto Objeto de transferencia con los datos validados de la solicitud.
+     *
+     * @return resultado de la operación de inventario.
+     */
     @Override
     @Transactional
     public ProductoDTO crearProducto(ProductoCreacionDTO dto) {
+        return crearProducto(dto, null);
+    }
+
+    /**
+     * Crea un producto con los datos proporcionados.
+     *
+     * @param dto Objeto de transferencia con los datos validados de la solicitud.
+     * @param propietarioId identificador del propietario.
+     *
+     * @return resultado de la operación de inventario.
+     */
+    @Override
+    @Transactional
+    public ProductoDTO crearProducto(ProductoCreacionDTO dto, String propietarioId) {
+        return crearProducto(dto, propietarioId, null);
+    }
+
+    /**
+     * Crea un producto con los datos proporcionados.
+     *
+     * @param dto Objeto de transferencia con los datos validados de la solicitud.
+     * @param propietarioId identificador del propietario.
+     * @param empresaProveedor Nombre de la empresa asociada al proveedor del producto.
+     *
+     * @return resultado de la operación de inventario.
+     *
+     * @throws BadRequestException si los datos de entrada no son válidos.
+     */
+    @Override
+    @Transactional
+    public ProductoDTO crearProducto(ProductoCreacionDTO dto, String propietarioId, String empresaProveedor) {
         if (dto == null) {
             throw new BadRequestException("DATOS_INVALIDOS", "Los datos del producto son obligatorios.");
         }
@@ -59,12 +107,24 @@ public class InventarioServiceImpl implements InventarioService {
                 .precio(dto.getPrecio())
                 .tipo(tipo)
                 .stockDisponible(dto.getStockDisponible())
+                .propietarioId(propietarioId)
+                .empresaProveedor(empresaProveedor)
                 .build();
 
         Producto guardado = productoRepository.save(producto);
         return mapToDTO(guardado);
     }
 
+    /**
+     * Lista los productos que cumplen los filtros indicados.
+     *
+     * @param tipoStr Tipo de producto recibido como texto para aplicar el filtro.
+     * @param disponible Filtro que limita el resultado a productos disponibles o no disponibles.
+     *
+     * @return elementos que cumplen los criterios de consulta.
+     *
+     * @throws BadRequestException si los datos de entrada no son válidos.
+     */
     @Override
     @Transactional(readOnly = true)
     public List<ProductoDTO> listarProductos(String tipoStr, Boolean disponible) {
@@ -94,6 +154,44 @@ public class InventarioServiceImpl implements InventarioService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Lista los productos pertenecientes al propietario indicado.
+     *
+     * @param propietarioId identificador del propietario.
+     *
+     * @return elementos que cumplen los criterios de consulta.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductoDTO> listarProductosPropios(String propietarioId) {
+        return productoRepository.findByPropietarioId(propietarioId).stream()
+                .map(this::mapToDTO)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Comprueba si el producto pertenece al propietario indicado.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param propietarioId identificador del propietario.
+     *
+     * @return {@code true} si se cumple la condición descrita; {@code false} en caso contrario.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public boolean perteneceA(String id, String propietarioId) {
+        return productoRepository.findById(id)
+                .map(producto -> Objects.equals(producto.getPropietarioId(), propietarioId))
+                .orElse(false);
+    }
+
+    /**
+     * Obtiene el producto asociado al identificador indicado.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     *
+     * @return resultado de la operación de inventario.
+     */
     @Override
     @Transactional(readOnly = true)
     public ProductoDTO obtenerProductoPorId(String id) {
@@ -102,6 +200,16 @@ public class InventarioServiceImpl implements InventarioService {
         return mapToDTO(producto);
     }
 
+    /**
+     * Actualiza los datos del producto indicado.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param dto Objeto de transferencia con los datos validados de la solicitud.
+     *
+     * @return resultado de la operación de inventario.
+     *
+     * @throws BadRequestException si los datos de entrada no son válidos.
+     */
     @Override
     @Transactional
     public ProductoDTO actualizarProducto(String id, ProductoActualizacionDTO dto) {
@@ -153,6 +261,16 @@ public class InventarioServiceImpl implements InventarioService {
         return mapToDTO(guardado);
     }
 
+    /**
+     * Actualiza el stock disponible del producto indicado.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     * @param nuevoStock Cantidad total de unidades que debe quedar disponible.
+     *
+     * @return resultado de la operación de inventario.
+     *
+     * @throws BadRequestException si los datos de entrada no son válidos.
+     */
     @Override
     @Transactional
     public ProductoDTO actualizarStock(String id, Integer nuevoStock) {
@@ -168,6 +286,13 @@ public class InventarioServiceImpl implements InventarioService {
         return mapToDTO(guardado);
     }
 
+    /**
+     * Elimina el producto indicado.
+     *
+     * @param id Identificador del recurso que se consulta, crea o modifica.
+     *
+     * @throws ConflictException si la operación no es compatible con el estado actual del recurso.
+     */
     @Override
     @Transactional
     public void eliminarProducto(String id) {
@@ -181,6 +306,13 @@ public class InventarioServiceImpl implements InventarioService {
         productoRepository.delete(producto);
     }
 
+    /**
+     * Convierte la entidad recibida en su objeto de transferencia.
+     *
+     * @param p Entidad de producto o pedido que se transforma, seg?n el m?todo.
+     *
+     * @return resultado de la operación de inventario.
+     */
     private ProductoDTO mapToDTO(Producto p) {
         return ProductoDTO.builder()
                 .id(p.getId())
@@ -189,6 +321,7 @@ public class InventarioServiceImpl implements InventarioService {
                 .precio(p.getPrecio())
                 .tipo(p.getTipo() != null ? p.getTipo().getValor() : null)
                 .stockDisponible(p.getStockDisponible())
+                .empresaProveedor(p.getEmpresaProveedor())
                 .build();
     }
 }

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/comun :: head('Mis productos · Subsonic Festival 2027', 'Publica y gestiona el merchandising de tu empresa en la tienda de Subsonic Festival.')}"></head>
+<body>
+<a class="skip-link" href="#productos-main">Saltar al contenido</a>
+
+<header th:replace="~{fragments/comun :: cabeceraCuenta('productos')}"></header>
+
+<main class="app-main" id="productos-main">
+    <div class="container">
+        <div th:replace="~{fragments/comun :: alertas}"></div>
+
+        <header class="page-head">
+            <div>
+                <p class="eyebrow"><span class="eyebrow__dot"></span> Área de proveedor</p>
+                <h1>Mis productos</h1>
+                <p>Publica ropa y artículos de merchandising de tu empresa. Solo tú y el gestor podéis administrar tus productos.</p>
+            </div>
+            <span class="badge badge--proveedor">Proveedor</span>
+        </header>
+
+        <div class="stack">
+            <section class="panel panel-section" aria-labelledby="create-product-title">
+                <header class="panel-head">
+                    <h2 id="create-product-title">Publicar en la tienda</h2>
+                    <p>Los productos que publiques aparecerán en el catálogo de merchandising.</p>
+                </header>
+
+                <form class="form" th:action="@{/proveedor/productos}" th:object="${productoForm}" method="post" novalidate>
+                    <div class="form-grid">
+                        <div class="field form-grid__full">
+                            <label for="product-name">Nombre</label>
+                            <input id="product-name" type="text" th:field="*{nombre}" maxlength="200" required>
+                            <p class="field__error" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}">Indica el nombre del producto.</p>
+                        </div>
+                        <div class="field form-grid__full">
+                            <label for="product-description">Descripción</label>
+                            <textarea id="product-description" th:field="*{descripcion}" rows="3" maxlength="1000"></textarea>
+                            <p class="field__error" th:if="${#fields.hasErrors('descripcion')}" th:errors="*{descripcion}">La descripción es demasiado larga.</p>
+                        </div>
+                        <div class="field">
+                            <label for="product-price">Precio (€)</label>
+                            <input id="product-price" type="number" th:field="*{precio}" min="0" step="0.01" required>
+                            <p class="field__error" th:if="${#fields.hasErrors('precio')}" th:errors="*{precio}">Indica un precio válido.</p>
+                        </div>
+                        <div class="field">
+                            <label for="product-stock">Stock inicial</label>
+                            <input id="product-stock" type="number" th:field="*{stockDisponible}" min="0" step="1" required>
+                            <p class="field__error" th:if="${#fields.hasErrors('stockDisponible')}" th:errors="*{stockDisponible}">Indica un stock válido.</p>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn--primary" type="submit">Publicar producto</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="panel admin-users" aria-labelledby="my-products-title">
+                <header class="panel-head">
+                    <h2 id="my-products-title">Catálogo de mi empresa</h2>
+                    <p th:text="|${#lists.size(productos)} productos publicados|">0 productos publicados</p>
+                </header>
+
+                <div class="table-wrap" th:if="${!#lists.isEmpty(productos)}">
+                    <table class="data-table">
+                        <caption class="sr-only">Productos publicados por mi empresa</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Producto</th>
+                                <th scope="col">Descripción</th>
+                                <th scope="col">Precio</th>
+                                <th scope="col">Stock</th>
+                                <th scope="col">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="producto : ${productos}">
+                                <td th:text="${producto.nombre}">Camiseta</td>
+                                <td th:text="${producto.descripcion != null ? producto.descripcion : '—'}">Descripción</td>
+                                <td class="mono" th:text="${@textos.moneda(producto.precio)}">0,00 €</td>
+                                <td th:text="${producto.stockDisponible != null ? producto.stockDisponible : 0}">0</td>
+                                <td>
+                                    <form th:action="@{/proveedor/productos/{id}/eliminar(id=${producto.id})}" method="post">
+                                        <button class="btn btn--danger btn--small" type="submit">Retirar</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(productos)}">
+                    <strong th:if="${error != null}">No se han podido cargar tus productos.</strong>
+                    <strong th:unless="${error != null}">Todavía no has publicado productos.</strong>
+                    <span th:if="${error == null}">Usa el formulario para publicar el primer artículo de tu empresa.</span>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/comun :: pie}"></footer>
+</body>
+</html>

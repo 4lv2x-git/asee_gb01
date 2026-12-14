@@ -57,7 +57,56 @@ paths:
                 $ref: '#/components/schemas/ArticuloDetalle'
         '404':
           description: Artículo no encontrado
+  /blog/admin:
+    post:
+      tags: [Blog]
+      summary: Publicar un artículo
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticuloRegistro'
+      responses:
+        '201':
+          description: Artículo publicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticuloDetalle'
+        '401':
+          description: Token ausente o inválido
+        '403':
+          description: Solo el gestor puede publicar
+  /blog/admin/{articulo_id}:
+    delete:
+      tags: [Blog]
+      summary: Retirar un artículo
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: articulo_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Artículo eliminado
+        '401':
+          description: Token ausente o inválido
+        '403':
+          description: Solo el gestor puede retirar artículos
+        '404':
+          description: Artículo no encontrado
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     ArticuloResumen:
       type: object
@@ -85,3 +134,26 @@ components:
           properties:
             contenido:
               type: string
+    ArticuloRegistro:
+      type: object
+      required: [titulo, resumen, autor, contenido]
+      properties:
+        titulo:
+          type: string
+          minLength: 3
+          maxLength: 160
+        resumen:
+          type: string
+          minLength: 10
+          maxLength: 500
+        imagen:
+          type: string
+          format: uri
+          nullable: true
+        autor:
+          type: string
+          minLength: 1
+          maxLength: 120
+        contenido:
+          type: string
+          minLength: 20
